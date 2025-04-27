@@ -1,0 +1,194 @@
+package app
+
+import (
+	"backend/config"
+	"backend/internal/database"
+	"backend/internal/logger"
+	"backend/internal/metrics"
+	"context"
+	"fmt"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v2/middleware/cors"
+	"github.com/gofiber/fiber/v2/middleware/recover"
+
+	fiberLogger "github.com/gofiber/fiber/v2/middleware/logger"
+
+	"github.com/prometheus/client_golang/prometheus/promhttp"
+	"github.com/valyala/fasthttp/fasthttpadaptor"
+	"go.uber.org/zap"
+)
+
+// App представляет собой основную структуру приложения
+type App struct {
+	config *config.Config
+	logger *zap.Logger
+	fiber  *fiber.App
+	db     *database.PostgresDB
+}
+
+func New(configPath string) (*App, error) {
+	// Загрузка конфигурации
+	cfg, err := config.LoadConfig(configPath)
+	if err != nil {
+		return nil, fmt.Errorf("ошибка при загрузке конфигурации: %w", err)
+	}
+
+	// Инициализация логгера
+	log, err := logger.NewLogger(&cfg.Logger)
+	if err != nil {
+		return nil, fmt.Errorf("ошибка при инициализации логгера: %w", err)
+	}
+
+	log.Info("Инициализация приложения",
+		zap.String("name", cfg.App.Name),
+		zap.String("environment", cfg.App.Environment))
+
+	// Инициализация Fiber
+	app := fiber.New(fiber.Config{
+		AppName:               cfg.App.Name,
+		ReadTimeout:           cfg.HTTP.ReadTimeout,
+		WriteTimeout:          cfg.HTTP.WriteTimeout,
+		IdleTimeout:           cfg.HTTP.IdleTimeout,
+		DisableStartupMessage: true,
+		ErrorHandler: func(c *fiber.Ctx, err error) error {
+			log.Error("Необработанная ошибка в HTTP запросе",
+				zap.String("path", c.Path()),
+				zap.String("method", c.Method()),
+				zap.Error(err))
+
+			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+				"success": false,
+				"error": fiber.Map{
+					"code":    "INTERNAL_ERROR",
+					"message": "Внутренняя ошибка сервера",
+				},
+			})
+		},
+	})
+
+	// Добавление middleware
+	app.Use(cors.New())
+	app.Use(recover.New())
+	app.Use(fiberLogger.New(fiberLogger.Config{
+		Format: "${time} | ${status} | ${latency} | ${method} ${path}\n",
+	}))
+	app.Use(metrics.RequestMetricsMiddleware())
+
+	return &App{
+		config: cfg,
+		logger: log,
+		fiber:  app,
+	}, nil
+}
+
+// Run запускает приложение
+func (a *App) Run() error {
+	ctx := context.Background()
+
+	// Подключение к базе данных
+	db, err := a.setupDatabase(ctx)
+	if err != nil {
+		return err
+	}
+	a.db = db
+
+	// Настройка модулей
+
+	// Регистрация маршрутов
+	// api := a.fiber.Group("/api")
+	// v1 := api.Group("/v1")
+
+	// Метрики Prometheus
+	a.setupMetrics()
+
+	// Запуск HTTP сервера
+	serverShutdown := make(chan struct{})
+	go a.startHTTPServer(serverShutdown)
+
+	// Обработка сигналов для корректного завершения работы
+	return a.waitForShutdown(serverShutdown)
+}
+
+// setupDatabase настраивает соединение с базой данных
+func (a *App) setupDatabase(ctx context.Context) (*database.PostgresDB, error) {
+	a.logger.Info("Настройка подключения к базе данных PostgreSQL")
+
+	db, err := database.NewPostgresDB(ctx, &a.config.Postgres, a.logger)
+	if err != nil {
+		a.logger.Error("Не удалось подключиться к базе данных", zap.Error(err))
+		return nil, fmt.Errorf("ошибка подключения к базе данных: %w", err)
+	}
+
+	return db, nil
+}
+
+// setupMetrics настраивает эндпоинт для метрик Prometheus
+func (a *App) setupMetrics() {
+	promHandler := fasthttpadaptor.NewFastHTTPHandler(promhttp.Handler())
+
+	a.fiber.Get("/metrics", func(c *fiber.Ctx) error {
+		a.logger.Debug("Запрос метрик Prometheus")
+		promHandler(c.Context())
+		return nil
+	})
+
+	a.logger.Info("Эндпоинт метрик Prometheus настроен по пути /metrics")
+}
+
+// startHTTPServer запускает HTTP сервер
+func (a *App) startHTTPServer(shutdown chan struct{}) {
+	addr := fmt.Sprintf("%s:%s", a.config.HTTP.Host, a.config.HTTP.Port)
+	a.logger.Info("Запуск HTTP сервера", zap.String("addr", addr))
+
+	// Запуск сервера
+	if err := a.fiber.Listen(addr); err != nil {
+		a.logger.Error("Ошибка при запуске HTTP сервера", zap.Error(err))
+		close(shutdown)
+	}
+}
+
+// waitForShutdown ожидает сигналы завершения работы
+func (a *App) waitForShutdown(serverShutdown chan struct{}) error {
+	// Канал для обработки сигналов операционной системы
+	sigint := make(chan os.Signal, 1)
+	signal.Notify(sigint, os.Interrupt, syscall.SIGTERM, syscall.SIGINT)
+
+	// Ожидание сигнала завершения от сервера или ОС
+	select {
+	case <-serverShutdown:
+		a.logger.Error("Сервер завершил работу с ошибкой")
+	case sig := <-sigint:
+		a.logger.Info("Получен сигнал завершения работы", zap.String("signal", sig.String()))
+	}
+
+	// Корректное завершение работы
+	return a.Shutdown()
+}
+
+// Shutdown корректно завершает работу приложения
+func (a *App) Shutdown() error {
+	a.logger.Info("Начало корректного завершения работы приложения")
+
+	// Завершаем работу HTTP сервера с таймаутом
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	a.logger.Info("Завершение работы HTTP сервера")
+	if err := a.fiber.ShutdownWithContext(ctx); err != nil {
+		a.logger.Error("Ошибка при завершении работы HTTP сервера", zap.Error(err))
+	}
+
+	// Закрываем соединение с базой данных
+	if a.db != nil {
+		a.logger.Info("Закрытие соединения с базой данных")
+		a.db.Close()
+	}
+
+	a.logger.Info("Приложение успешно завершило работу")
+	return nil
+}

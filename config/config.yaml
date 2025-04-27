@@ -1,0 +1,28 @@
+app:
+  name: "project"
+  environment: "development"
+
+http:
+  host: "0.0.0.0"
+  port: "8080"
+  readTimeout: 10s
+  writeTimeout: 10s
+  idleTimeout: 120s
+
+postgres:
+  host: "postgres"
+  port: "5432"
+  user: "postgres"
+  password: "postgres"
+  dbname: "projectdb"
+  sslmode: "disable"
+  pool:
+    maxOpenConns: 20
+    maxIdleConns: 5
+    connMaxLifetime: 5m
+    connMaxIdleTime: 5m
+
+logger:
+  level: "debug"
+  encoding: "json"
+  outputPath: "stdout"
