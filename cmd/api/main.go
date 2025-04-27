@@ -2,10 +2,11 @@
 package main
 
 import (
-	"backend/internal/app"
 	"flag"
 	"fmt"
 	"os"
+
+	"github.com/SoySergo/backend/internal/app"
 )
 
 func main() {

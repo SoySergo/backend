@@ -1,11 +1,12 @@
 package database
 
 import (
-	"backend/config"
-	"backend/internal/errors"
 	"context"
 	"fmt"
 	"time"
+
+	"github.com/SoySergo/backend/config"
+	"github.com/SoySergo/backend/internal/errors"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"

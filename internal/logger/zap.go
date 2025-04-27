@@ -1,7 +1,7 @@
 package logger
 
 import (
-	"backend/config"
+	"github.com/SoySergo/backend/config"
 
 	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"

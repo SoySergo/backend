@@ -1,16 +1,17 @@
 package app
 
 import (
-	"backend/config"
-	"backend/internal/database"
-	"backend/internal/logger"
-	"backend/internal/metrics"
 	"context"
 	"fmt"
 	"os"
 	"os/signal"
 	"syscall"
 	"time"
+
+	"github.com/SoySergo/backend/config"
+	"github.com/SoySergo/backend/internal/database"
+	"github.com/SoySergo/backend/internal/logger"
+	"github.com/SoySergo/backend/internal/metrics"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/gofiber/fiber/v2/middleware/cors"
