@@ -1,5 +1,5 @@
 app:
-  name: "project"
+  name: "backend_api"
   environment: "development"
 
 http:
@@ -10,14 +10,15 @@ http:
   idleTimeout: 120s
 
 postgres:
-  host: "postgres"
-  port: "5432"
-  user: "postgres"
-  password: "postgres"
-  dbname: "projectdb"
+  postgres:
+  host: "${POSTGRES_HOST}"
+  port: "${POSTGRES_PORT}"
+  user: "${POSTGRES_USER}"
+  password: "${POSTGRES_PASSWORD}" 
+  dbname: "${POSTGRES_DB}"
   sslmode: "disable"
   pool:
-    maxOpenConns: 20
+    maxOpenConns: 10
     maxIdleConns: 5
     connMaxLifetime: 5m
     connMaxIdleTime: 5m

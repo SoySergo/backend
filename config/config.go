@@ -69,6 +69,12 @@ func LoadConfig(path string) (*Config, error) {
 
 	// Автоматическое считывание переменных окружения
 	viper.AutomaticEnv()
+	viper.SetEnvPrefix("") // можно установить префикс, если нужно
+	viper.BindEnv("postgres.host", "POSTGRES_HOST")
+	viper.BindEnv("postgres.port", "POSTGRES_PORT")
+	viper.BindEnv("postgres.user", "POSTGRES_USER")
+	viper.BindEnv("postgres.password", "POSTGRES_PASSWORD")
+	viper.BindEnv("postgres.dbname", "POSTGRES_DB")
 
 	if err := viper.ReadInConfig(); err != nil {
 		return nil, fmt.Errorf("ошибка при чтении конфигурации: %w", err)

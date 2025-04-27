@@ -102,7 +102,13 @@ func (a *App) Run() error {
 	// Регистрация маршрутов
 	// api := a.fiber.Group("/api")
 	// v1 := api.Group("/v1")
+	a.fiber.Get("/", func(c *fiber.Ctx) error {
+		start := time.Now()
+		mess := c.SendString("hello world")
+		metrics.ObserveDBQuery("test", time.Since(start), err)
 
+		return mess
+	})
 	// Метрики Prometheus
 	a.setupMetrics()
 

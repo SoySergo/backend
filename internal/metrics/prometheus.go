@@ -68,6 +68,11 @@ var (
 // RequestMetricsMiddleware миддлвар для сбора метрик HTTP запросов
 func RequestMetricsMiddleware() fiber.Handler {
 	return func(c *fiber.Ctx) error {
+		if c.Path() == "/metrics" {
+			// Если это запрос метрик, то просто пропускаем его, не увеличивая счетчики
+			return c.Next()
+		}
+
 		start := time.Now()
 		path := c.Route().Path
 		method := c.Method()
