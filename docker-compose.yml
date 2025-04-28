@@ -23,8 +23,20 @@ services:
     networks:
       - app-network
 
+  migrations:
+    image: migrate/migrate:v4.16.2
+    container_name: backend_migrations
+    restart: "no"
+    depends_on:
+      - postgres
+    volumes:
+      - ./internal/database/migrations:/migrations
+    command: [ "-path=/migrations", "-database=postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@${POSTGRES_HOST}:${POSTGRES_PORT}/${POSTGRES_DB}?sslmode=disable", "up" ]
+    networks:
+      - app-network
+
   postgres:
-    image: postgres:17-alpine
+    image: postgis/postgis:latest
     container_name: backend_postgres
     restart: unless-stopped
     environment:

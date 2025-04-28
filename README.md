@@ -43,3 +43,15 @@
 - Длительность запросов к базе данных
 - Количество активных соединений с базой данных
 - Количество ошибок по типам
+
+## Миграции
+
+- Генерация файла миграций:
+    cd pkg
+    ./migrate create -name
+- Запустить миграции: docker-compose up migrations
+- Откатить миграцию: docker-compose run --rm migrations -path=/migrations -database=postgres://name:password@postgres:5433/rent_db?sslmode=disable down 1
+
+## Установить расширения postgres
+
+- CREATE EXTENSION postgis;

@@ -2,7 +2,12 @@
 FROM golang:1.24.2-alpine AS builder
 
 # Установка необходимых пакетов
-RUN apk add --no-cache git gcc musl-dev
+RUN apk add --no-cache git gcc musl-dev curl
+
+# Установка golang-migrate
+RUN curl -L https://github.com/golang-migrate/migrate/releases/download/v4.16.2/migrate.linux-amd64.tar.gz | tar xvz && \
+    mv migrate /usr/local/bin/migrate && \
+    chmod +x /usr/local/bin/migrate
 
 # Установка рабочей директории
 WORKDIR /app
@@ -22,6 +27,7 @@ RUN CGO_ENABLED=0 GOOS=linux go build -a -installsuffix cgo -ldflags="-w -s" -o 
 # Финальный этап
 FROM alpine:latest
 
+
 # Добавление CA сертификатов и timezone
 RUN apk --no-cache add ca-certificates tzdata
 
@@ -36,7 +42,7 @@ COPY --from=builder /app/bin/api /app/api
 COPY --from=builder /app/config/config.yaml /app/config/config.yaml
 
 # Копирование миграций
-COPY --from=builder /app/migrations /app/migrations
+# COPY --from=builder /app/internal/database/migrations /app/migrations
 
 # Копирование файла .env
 COPY .env /app/.env
