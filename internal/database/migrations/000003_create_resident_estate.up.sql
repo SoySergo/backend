@@ -3,14 +3,6 @@
 -- Описание: create_resident_estate
 
 -- Ваш SQL-код для миграции вперед
--- Таблица seo_estate
-CREATE TABLE seo_estate (
-    id SERIAL PRIMARY KEY,
-    resident_estate_id INT REFERENCES resident_estate(id) ON DELETE CASCADE,
-    language TEXT NOT NULL,
-    title TEXT NOT NULL,
-    description TEXT NOT NULL
-);
 
 -- Таблица estate_category
 CREATE TABLE estate_category (
@@ -78,6 +70,16 @@ CREATE TABLE resident_estate_description_translate (
     language TEXT NOT NULL,
     name TEXT NOT NULL
 );
+
+-- Таблица seo_estate
+CREATE TABLE seo_estate (
+    id SERIAL PRIMARY KEY,
+    resident_estate_id INT REFERENCES resident_estate(id) ON DELETE CASCADE,
+    language TEXT NOT NULL,
+    title TEXT NOT NULL,
+    description TEXT NOT NULL
+);
+
 
 -- Индекс для таблицы estate_description_translate
 CREATE INDEX testate_description_idx ON resident_estate_description_translate(language);

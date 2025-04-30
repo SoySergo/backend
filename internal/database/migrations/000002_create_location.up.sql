@@ -11,8 +11,8 @@ CREATE TABLE administrative_translations (
     name TEXT NOT NULL
 );
 
--- Таблица county
-CREATE TABLE county (
+-- Таблица country
+CREATE TABLE country (
     id SERIAL PRIMARY KEY,
     name TEXT NOT NULL,
     translate_id INT REFERENCES administrative_translations(id) ON DELETE CASCADE
@@ -58,14 +58,14 @@ CREATE TABLE neighborhood (
 -- Таблица геометрии для административных границ
 CREATE TABLE administrative_boundaries_geometry (
     id SERIAL PRIMARY KEY,
-    boundary_type TEXT NOT NULL,  -- Например, 'county', 'region', 'province', 'city', 'district', 'neighborhood'
+    boundary_type TEXT NOT NULL,  -- Например, 'country', 'region', 'province', 'city', 'district', 'neighborhood'
     geometry GEOMETRY(MultiPolygon, 4326) NOT NULL
 );
 
 -- Таблица геометрии для точек
 CREATE TABLE administrative_point_label (
     id SERIAL PRIMARY KEY,
-    label_type TEXT NOT NULL,  -- Например, 'county', 'region', 'province', 'city', 'district', 'neighborhood'
+    label_type TEXT NOT NULL,  -- Например, 'country', 'region', 'province', 'city', 'district', 'neighborhood'
     geometry GEOMETRY(Point, 4326) NOT NULL
 );
 
@@ -74,7 +74,7 @@ CREATE INDEX admin_boundaries_geometry_idx ON administrative_boundaries_geometry
 CREATE INDEX admin_point_label_idx ON administrative_point_label USING gist(geometry);
 
 -- Индексы для переводов
-CREATE INDEX county_translate_idx ON county(translate_id);
+CREATE INDEX country_translate_idx ON country(translate_id);
 CREATE INDEX region_translate_idx ON region(translate_id);
 CREATE INDEX province_translate_idx ON province(translate_id);
 CREATE INDEX city_translate_idx ON city(translate_id);

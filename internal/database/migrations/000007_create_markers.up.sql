@@ -22,7 +22,7 @@ CREATE TABLE markers_resident_estate (
 );
 
 -- Уникальный индекс для сочетания user_id и base_estate_id
-CREATE UNIQUE INDEX marker_user_resident_estate_ids ON markers_resident_estate(user_id, base_estate_id);
+CREATE UNIQUE INDEX marker_user_resident_estate_id ON markers_resident_estate(user_id, resident_estate_id);
 
 -- Индекс для поля type
 CREATE INDEX marker_resident_estate_type_idx ON markers_resident_estate(type);

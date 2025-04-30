@@ -27,3 +27,9 @@ logger:
   level: "debug"
   encoding: "json"
   outputPath: "stdout"
+
+redis:
+  host: redis # имя контейнера
+  port: 6379
+  db: 0
+  password: ""

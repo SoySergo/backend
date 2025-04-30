@@ -33,7 +33,7 @@ CREATE TABLE resident_estate_filters (
     id SERIAL PRIMARY KEY,
     user_id INT REFERENCES users(id) ON DELETE CASCADE,
     sort sort_enum NOT NULL,
-    order order_enum NOT NULL,
+    sort_order order_enum NOT NULL,
     country_ids INTEGER[] DEFAULT ARRAY[]::INTEGER[],
     region_ids INTEGER[] DEFAULT ARRAY[]::INTEGER[],
     province_ids INTEGER[] DEFAULT ARRAY[]::INTEGER[],
@@ -60,7 +60,7 @@ CREATE TABLE filter_geometry_resident_estate (
 );
 
 -- Индекс для таблицы filter_geometry
-CREATE INDEX last_filter_geometry_used_idx ON filter_geometry(last_used);
+CREATE INDEX last_filter_geometry_resident_estate_idx ON filter_geometry_resident_estate(last_used);
 
 -- Индекс для таблицы resident_filters
-CREATE INDEX last_filter_used_idx ON resident_filters(last_used);
+CREATE INDEX last_filter_resident_estate_used_idx ON resident_estate_filters(last_used);

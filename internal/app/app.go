@@ -8,10 +8,13 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/redis/go-redis/v9"
+
 	"github.com/SoySergo/backend/config"
 	"github.com/SoySergo/backend/internal/database"
 	"github.com/SoySergo/backend/internal/logger"
 	"github.com/SoySergo/backend/internal/metrics"
+	lRedis "github.com/SoySergo/backend/internal/redis"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/gofiber/fiber/v2/middleware/cors"
@@ -30,6 +33,7 @@ type App struct {
 	logger *zap.Logger
 	fiber  *fiber.App
 	db     *database.PostgresDB
+	redis  *redis.Client
 }
 
 func New(configPath string) (*App, error) {
@@ -40,7 +44,7 @@ func New(configPath string) (*App, error) {
 	}
 
 	// Инициализация логгера
-	log, err := logger.NewLogger(&cfg.Logger)
+	log, err := logger.NewLogger(&cfg.Logger, cfg.App.Environment)
 	if err != nil {
 		return nil, fmt.Errorf("ошибка при инициализации логгера: %w", err)
 	}
@@ -97,6 +101,15 @@ func (a *App) Run() error {
 		return err
 	}
 	a.db = db
+
+	redisClient := lRedis.InitRedis(ctx, &a.config.Redis)
+	if err != nil {
+		a.logger.Fatal("Не запустился Redis",
+			zap.String("address",
+				fmt.Sprintf("%s:%d", a.config.Redis.Host, a.config.Redis.Port)),
+			zap.Error(err))
+	}
+	a.redis = redisClient
 
 	// Настройка модулей
 

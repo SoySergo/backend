@@ -13,6 +13,7 @@ type Config struct {
 	HTTP     HTTPConfig
 	Postgres PostgresConfig
 	Logger   LoggerConfig
+	Redis    RedisConfig
 }
 
 // AppConfig содержит основные настройки приложения
@@ -56,6 +57,13 @@ type LoggerConfig struct {
 	OutputPath string
 }
 
+type RedisConfig struct {
+	Host     string `yaml:"host"`
+	Port     int    `yaml:"port"`
+	DB       int    `yaml:"db"`
+	Password string `yaml:"password"`
+}
+
 // LoadConfig загружает конфигурацию из файла и переменных окружения
 func LoadConfig(path string) (*Config, error) {
 	viper.SetConfigName("config")
@@ -75,6 +83,11 @@ func LoadConfig(path string) (*Config, error) {
 	viper.BindEnv("postgres.user", "POSTGRES_USER")
 	viper.BindEnv("postgres.password", "POSTGRES_PASSWORD")
 	viper.BindEnv("postgres.dbname", "POSTGRES_DB")
+
+	viper.BindEnv("redis.host", "REDIS_HOST")
+	viper.BindEnv("redis.port", "REDIS_PORT")
+	viper.BindEnv("redis.password", "REDIS_PASSWORD")
+	viper.BindEnv("redis.db", "REDIS_DB")
 
 	if err := viper.ReadInConfig(); err != nil {
 		return nil, fmt.Errorf("ошибка при чтении конфигурации: %w", err)

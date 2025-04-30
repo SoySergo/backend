@@ -1,6 +1,8 @@
 package logger
 
 import (
+	"strings"
+
 	"github.com/SoySergo/backend/config"
 
 	"go.uber.org/zap"
@@ -18,37 +20,54 @@ type Logger interface {
 }
 
 // NewLogger создает новый экземпляр логгера
-func NewLogger(cfg *config.LoggerConfig) (*zap.Logger, error) {
+func NewLogger(cfg *config.LoggerConfig, environment string) (*zap.Logger, error) {
 	var level zapcore.Level
 	if err := level.UnmarshalText([]byte(cfg.Level)); err != nil {
 		return nil, err
 	}
 
+	// Определение формата логов по окружению
+	encoding := strings.ToLower(cfg.Encoding)
+	if encoding == "" {
+		if environment == "production" {
+			encoding = "json"
+		} else {
+			encoding = "console"
+		}
+	}
+
+	// Настройка encoder'а
+	encoderConfig := zapcore.EncoderConfig{
+		TimeKey:        "timestamp",
+		LevelKey:       "level",
+		NameKey:        "logger",
+		CallerKey:      "caller",
+		FunctionKey:    zapcore.OmitKey,
+		MessageKey:     "message",
+		StacktraceKey:  "stacktrace",
+		LineEnding:     zapcore.DefaultLineEnding,
+		EncodeTime:     zapcore.ISO8601TimeEncoder,
+		EncodeDuration: zapcore.SecondsDurationEncoder,
+		EncodeCaller:   zapcore.ShortCallerEncoder,
+	}
+
+	if encoding == "console" {
+		encoderConfig.EncodeLevel = zapcore.CapitalColorLevelEncoder
+	} else {
+		encoderConfig.EncodeLevel = zapcore.LowercaseLevelEncoder
+	}
+
 	zapConfig := zap.Config{
 		Level:             zap.NewAtomicLevelAt(level),
-		Development:       false,
+		Development:       environment != "production",
 		DisableCaller:     false,
 		DisableStacktrace: false,
 		Sampling:          nil,
-		Encoding:          cfg.Encoding,
-		EncoderConfig: zapcore.EncoderConfig{
-			TimeKey:        "timestamp",
-			LevelKey:       "level",
-			NameKey:        "logger",
-			CallerKey:      "caller",
-			FunctionKey:    zapcore.OmitKey,
-			MessageKey:     "message",
-			StacktraceKey:  "stacktrace",
-			LineEnding:     zapcore.DefaultLineEnding,
-			EncodeLevel:    zapcore.LowercaseLevelEncoder,
-			EncodeTime:     zapcore.ISO8601TimeEncoder,
-			EncodeDuration: zapcore.SecondsDurationEncoder,
-			EncodeCaller:   zapcore.ShortCallerEncoder,
-		},
-		OutputPaths:      []string{cfg.OutputPath},
-		ErrorOutputPaths: []string{cfg.OutputPath},
+		Encoding:          encoding,
+		EncoderConfig:     encoderConfig,
+		OutputPaths:       []string{cfg.OutputPath},
+		ErrorOutputPaths:  []string{cfg.OutputPath},
 	}
-
 	return zapConfig.Build()
 }
 

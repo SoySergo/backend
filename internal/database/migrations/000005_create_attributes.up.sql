@@ -10,15 +10,15 @@ CREATE TABLE attributes (
     name TEXT NOT NULL
 );
 
-create TABLE translate_attributes (
+CREATE TABLE translate_attributes (
     id SERIAL PRIMARY KEY,
     attributes_id INT REFERENCES attributes(id) NOT NULL,
     language TEXT NOT NULL,
     name TEXT NOT NULL
-)
+);
 
-create TABLE attributes_resident_estate (
+CREATE TABLE attributes_resident_estate (
     id SERIAL PRIMARY KEY,
     attributes_id INT REFERENCES attributes(id) NOT NULL,
-    resident_estate_id INT REFERENCES resident_estate(id) NOT NULL,
-)
+    resident_estate_id INT REFERENCES resident_estate(id) NOT NULL
+);

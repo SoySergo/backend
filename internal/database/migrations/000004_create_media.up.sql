@@ -17,5 +17,5 @@ CREATE TABLE media_resident_estate (
 );
 
 -- Индексы для таблицы media
-CREATE INDEX media_type_idx ON media(type);
-CREATE INDEX media_size_idx ON media(size);
+CREATE INDEX media_type_idx ON media_resident_estate(type);
+CREATE INDEX media_size_idx ON media_resident_estate(size);
