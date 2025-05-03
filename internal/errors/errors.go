@@ -6,6 +6,8 @@ import (
 	"runtime"
 )
 
+var ErrEmptyResult = errors.New("no result found")
+
 // ErrorType представляет тип ошибки
 type ErrorType string
 
@@ -30,6 +32,9 @@ const (
 
 	// ErrorTypeForbidden представляет ошибку доступа
 	ErrorTypeForbidden ErrorType = "FORBIDDEN"
+
+	// ErrorTypeExternal представляет ошибку внешнего API
+	ErrorTypeExternal ErrorType = "EXTERNAL_API"
 )
 
 // AppError представляет кастомную ошибку приложения
@@ -100,6 +105,11 @@ func NewUnauthorizedError(err error, message string) *AppError {
 // NewForbiddenError создает новую ошибку доступа
 func NewForbiddenError(err error, message string) *AppError {
 	return NewError(ErrorTypeForbidden, err, message)
+}
+
+// NewEmptyResultError создает ошибку, когда не найден результат
+func NewEmptyResultError(message string) *AppError {
+	return NewError(ErrorTypeNotFound, ErrEmptyResult, message)
 }
 
 // Is проверяет, является ли ошибка определенного типа

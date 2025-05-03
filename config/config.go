@@ -9,17 +9,19 @@ import (
 
 // Config структура содержит все настройки приложения
 type Config struct {
-	App      AppConfig
-	HTTP     HTTPConfig
-	Postgres PostgresConfig
-	Logger   LoggerConfig
-	Redis    RedisConfig
+	App       AppConfig
+	HTTP      HTTPConfig
+	Postgres  PostgresConfig
+	Logger    LoggerConfig
+	Redis     RedisConfig
+	Translate DeeplConfig
 }
 
 // AppConfig содержит основные настройки приложения
 type AppConfig struct {
 	Name        string
 	Environment string
+	Languages   []string
 }
 
 // HTTPConfig содержит настройки HTTP сервера
@@ -62,6 +64,13 @@ type RedisConfig struct {
 	Port     int    `yaml:"port"`
 	DB       int    `yaml:"db"`
 	Password string `yaml:"password"`
+}
+
+type DeeplConfig struct {
+	Key              string `mapstructure:"key"`
+	MaxRequest       int    `mapstructure:"maxRequest"`
+	WindowDurationMs int    `mapstructure:"windowDurationMs"`
+	MaxBatchSize     int    `mapstructure:"maxBatchSize"`
 }
 
 // LoadConfig загружает конфигурацию из файла и переменных окружения

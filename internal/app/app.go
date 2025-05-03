@@ -15,6 +15,7 @@ import (
 	"github.com/SoySergo/backend/internal/logger"
 	"github.com/SoySergo/backend/internal/metrics"
 	lRedis "github.com/SoySergo/backend/internal/redis"
+	"github.com/SoySergo/backend/internal/translator"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/gofiber/fiber/v2/middleware/cors"
@@ -111,11 +112,17 @@ func (a *App) Run() error {
 	}
 	a.redis = redisClient
 
-	// Настройка модулей
+	// Подключаем переводчик
+	translator, err := translator.New(translator.Options{
+		APIKey:    a.config.Translate.Key,
+		Languages: a.config.App.Languages,
+	})
+	if err != nil {
+		a.logger.Fatal("Failed to create translator", zap.Error(err))
+	}
 
-	// Регистрация маршрутов
-	// api := a.fiber.Group("/api")
-	// v1 := api.Group("/v1")
+	// Подключаем модули
+
 	a.fiber.Get("/", func(c *fiber.Ctx) error {
 		start := time.Now()
 		mess := c.SendString("hello world")

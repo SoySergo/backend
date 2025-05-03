@@ -1,6 +1,7 @@
 app:
   name: "backend_api"
   environment: "development"
+  languages: ["en", "en-GB", "ru", "uk", "es", "pt-PT", "de", "fr", "it"]
 
 http:
   host: "0.0.0.0"
@@ -33,3 +34,9 @@ redis:
   port: 6379
   db: 0
   password: ""
+
+deepl:
+  key: "${DEEPL_API_KEY}"
+  maxRequest: 20
+  windowDurationMs: 500
+  maxBatchSize: 50
