@@ -14,6 +14,7 @@ import (
 	"github.com/SoySergo/backend/internal/database"
 	"github.com/SoySergo/backend/internal/logger"
 	"github.com/SoySergo/backend/internal/metrics"
+	"github.com/SoySergo/backend/internal/modules"
 	lRedis "github.com/SoySergo/backend/internal/redis"
 	"github.com/SoySergo/backend/internal/translator"
 
@@ -122,6 +123,7 @@ func (a *App) Run() error {
 	}
 
 	// Подключаем модули
+	modules.RegisterModules(db, redisClient, a.logger, translator)
 
 	a.fiber.Get("/", func(c *fiber.Ctx) error {
 		start := time.Now()
