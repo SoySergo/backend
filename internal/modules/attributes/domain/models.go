@@ -1,8 +1,14 @@
-package domain
+package attributes
 
 type Attribute struct {
 	ID   int    `json:"id"`
+	Type string `json:"type"`
 	Name string `json:"name"`
+}
+
+type AttributeTypeName struct {
+	Type string
+	Name string
 }
 
 type AttributeTranslation struct {
@@ -24,4 +30,9 @@ type AttributesTranslated struct {
 type AttributeCreateTranslations struct {
 	ParentID     int `json:"-"`
 	Translations []AttributeTranslation
+}
+
+type AttributesConnectionWithEstate struct {
+	EstateID    uint64
+	AttributeID int
 }

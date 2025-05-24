@@ -1,4 +1,4 @@
-package repository
+package attributes
 
 import (
 	"context"
@@ -8,11 +8,12 @@ import (
 
 	"github.com/SoySergo/backend/internal/errors"
 	"github.com/SoySergo/backend/internal/metrics"
-	"github.com/SoySergo/backend/internal/modules/attributes/domain"
+	attributes "github.com/SoySergo/backend/internal/modules/attributes/domain"
+
 	"go.uber.org/zap"
 )
 
-func (r *pgRepo) GetById(ctx context.Context, id int, lang string) (*domain.AttributeTranslated, error) {
+func (r *pgRepo) GetById(ctx context.Context, id int, lang string) (*attributes.AttributeTranslated, error) {
 	start := time.Now()
 
 	cacheKey := fmt.Sprintf("attribute:id:%d:lang:%s", id, lang)
@@ -20,7 +21,7 @@ func (r *pgRepo) GetById(ctx context.Context, id int, lang string) (*domain.Attr
 	// 1. Попытка получить из Redis
 	cached, err := r.redis.Get(ctx, cacheKey).Result()
 	if err == nil {
-		var result domain.AttributeTranslated
+		var result attributes.AttributeTranslated
 		if err := json.Unmarshal([]byte(cached), &result); err == nil {
 			r.logger.Debug("cache hit", zap.String("key", cacheKey))
 			return &result, nil
@@ -34,7 +35,7 @@ func (r *pgRepo) GetById(ctx context.Context, id int, lang string) (*domain.Attr
 		JOIN translate_attributes t ON t.attributes_id = a.id
 		WHERE a.id = $1 AND t.language = $2
 	`
-	var result domain.AttributeTranslated
+	var result attributes.AttributeTranslated
 
 	err = r.db.Pool.QueryRow(ctx, query, id, lang).Scan(
 		&result.ID,

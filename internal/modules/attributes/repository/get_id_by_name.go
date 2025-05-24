@@ -1,4 +1,4 @@
-package repository
+package attributes
 
 import (
 	"context"
