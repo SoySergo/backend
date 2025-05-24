@@ -32,7 +32,7 @@ services:
       - postgres
     volumes:
       - ./internal/database/migrations:/migrations
-    command: [ "-path=/migrations", "-database=postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@${POSTGRES_HOST}:${POSTGRES_PORT}/${POSTGRES_DB}?sslmode=disable", "up" ]
+    command: [ "-path=/migrations", "-database=postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@backend_postgres:5432/${POSTGRES_DB}?sslmode=disable", "up" ]
     networks:
       - app-network
 

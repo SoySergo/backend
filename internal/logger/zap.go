@@ -51,6 +51,7 @@ func NewLogger(cfg *config.LoggerConfig, environment string) (*zap.Logger, error
 		EncodeCaller:   zapcore.ShortCallerEncoder,
 	}
 
+	// Для режима console используем цветное отображение уровней
 	if encoding == "console" {
 		encoderConfig.EncodeLevel = zapcore.CapitalColorLevelEncoder
 	} else {
@@ -61,14 +62,24 @@ func NewLogger(cfg *config.LoggerConfig, environment string) (*zap.Logger, error
 		Level:             zap.NewAtomicLevelAt(level),
 		Development:       environment != "production",
 		DisableCaller:     false,
-		DisableStacktrace: false,
+		DisableStacktrace: environment == "development",
 		Sampling:          nil,
 		Encoding:          encoding,
 		EncoderConfig:     encoderConfig,
 		OutputPaths:       []string{cfg.OutputPath},
 		ErrorOutputPaths:  []string{cfg.OutputPath},
 	}
-	return zapConfig.Build()
+
+	logger, err := zapConfig.Build()
+	if err != nil {
+		return nil, err
+	}
+
+	logger.Info("Логгер инициализирован",
+		zap.String("encoding", encoding),
+		zap.String("level", cfg.Level))
+
+	return logger, nil
 }
 
 // Field создает поле для логгера

@@ -1,7 +1,7 @@
 app:
   name: "backend_api"
   environment: "development"
-  languages: ["en", "en-GB", "ru", "uk", "es", "pt-PT", "de", "fr", "it"]
+  languages: ["en-GB", "ru", "uk", "es", "pt-PT", "de", "fr", "it"]
 
 http:
   host: "0.0.0.0"
@@ -26,7 +26,7 @@ postgres:
 
 logger:
   level: "debug"
-  encoding: "json"
+  encoding: "console" # json
   outputPath: "stdout"
 
 redis:

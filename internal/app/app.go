@@ -15,6 +15,7 @@ import (
 	"github.com/SoySergo/backend/internal/logger"
 	"github.com/SoySergo/backend/internal/metrics"
 	"github.com/SoySergo/backend/internal/modules"
+	"github.com/SoySergo/backend/internal/queue"
 	lRedis "github.com/SoySergo/backend/internal/redis"
 	"github.com/SoySergo/backend/internal/translator"
 
@@ -113,17 +114,16 @@ func (a *App) Run() error {
 	}
 	a.redis = redisClient
 
-	// Подключаем переводчик
-	translator, err := translator.New(translator.Options{
-		APIKey:    a.config.Translate.Key,
-		Languages: a.config.App.Languages,
-	})
+	// Инициализация переводчика
+	translator, err := a.setupTranslator()
 	if err != nil {
-		a.logger.Fatal("Failed to create translator", zap.Error(err))
+		return err
 	}
 
+	// Init queues
+	queues := queue.NewQueues()
 	// Подключаем модули
-	modules.RegisterModules(db, redisClient, a.logger, translator)
+	modules.RegisterModules(a.fiber, db, redisClient, a.logger, translator, queues)
 
 	a.fiber.Get("/", func(c *fiber.Ctx) error {
 		start := time.Now()
@@ -154,6 +154,38 @@ func (a *App) setupDatabase(ctx context.Context) (*database.PostgresDB, error) {
 	}
 
 	return db, nil
+}
+
+// setupTranslator инициализирует переводчик
+func (a *App) setupTranslator() (*translator.Translator, error) {
+	if a.config.Translate.Key == "" {
+		a.logger.Warn("DeepL API Key не установлен, функция переводов будет недоступна")
+		// Возвращаем nil без ошибки, чтобы приложение могло работать без переводчика
+		return nil, nil
+	}
+
+	a.logger.Info("Инициализация переводчика DeepL",
+		zap.Int("maxRequest", a.config.Translate.MaxRequest),
+		zap.Int("windowDurationMs", a.config.Translate.WindowDurationMs),
+		zap.Int("maxBatchSize", a.config.Translate.MaxBatchSize),
+		zap.Strings("languages", a.config.App.Languages))
+
+	t, err := translator.New(translator.Options{
+		APIKey:    a.config.Translate.Key,
+		Languages: a.config.App.Languages,
+		// Добавляем другие параметры для переводчика
+		// MaxRequest:       a.config.Translate.MaxRequest,
+		// WindowDurationMs: a.config.Translate.WindowDurationMs,
+		// MaxBatchSize:     a.config.Translate.MaxBatchSize,
+	})
+
+	if err != nil {
+		a.logger.Error("Не удалось инициализировать переводчик", zap.Error(err))
+		return nil, fmt.Errorf("ошибка инициализации переводчика: %w", err)
+	}
+
+	a.logger.Info("Переводчик DeepL успешно инициализирован")
+	return t, nil
 }
 
 // setupMetrics настраивает эндпоинт для метрик Prometheus

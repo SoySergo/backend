@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"os"
 	"time"
 
 	"github.com/spf13/viper"
@@ -67,14 +68,17 @@ type RedisConfig struct {
 }
 
 type DeeplConfig struct {
-	Key              string `mapstructure:"key"`
-	MaxRequest       int    `mapstructure:"maxRequest"`
-	WindowDurationMs int    `mapstructure:"windowDurationMs"`
-	MaxBatchSize     int    `mapstructure:"maxBatchSize"`
+	Key              string
+	MaxRequest       int
+	WindowDurationMs int
+	MaxBatchSize     int
 }
+
+var Languages []string
 
 // LoadConfig загружает конфигурацию из файла и переменных окружения
 func LoadConfig(path string) (*Config, error) {
+	fmt.Printf("Read config")
 	viper.SetConfigName("config")
 	viper.SetConfigType("yaml")
 
@@ -86,6 +90,7 @@ func LoadConfig(path string) (*Config, error) {
 
 	// Автоматическое считывание переменных окружения
 	viper.AutomaticEnv()
+
 	viper.SetEnvPrefix("") // можно установить префикс, если нужно
 	viper.BindEnv("postgres.host", "POSTGRES_HOST")
 	viper.BindEnv("postgres.port", "POSTGRES_PORT")
@@ -98,6 +103,9 @@ func LoadConfig(path string) (*Config, error) {
 	viper.BindEnv("redis.password", "REDIS_PASSWORD")
 	viper.BindEnv("redis.db", "REDIS_DB")
 
+	// viper.BindEnv("deepl.key", "DEEPL_API_KEY")
+	viper.BindEnv("translate.key", "DEEPL_API_KEY")
+
 	if err := viper.ReadInConfig(); err != nil {
 		return nil, fmt.Errorf("ошибка при чтении конфигурации: %w", err)
 	}
@@ -107,6 +115,23 @@ func LoadConfig(path string) (*Config, error) {
 		return nil, fmt.Errorf("ошибка при разборе конфигурации: %w", err)
 	}
 
+	if deeplKey := os.Getenv("DEEPL_API_KEY"); deeplKey != "" {
+		cfg.Translate.Key = deeplKey
+		fmt.Println("DEEPL_API_KEY установлен из переменной окружения")
+	}
+
+	// Отладочная информация о прочитанной конфигурации
+	fmt.Printf("Environment: %s\n", cfg.App.Environment)
+	fmt.Printf("DeepL API Key present: %t\n", cfg.Translate.Key != "")
+
+	Languages = cfg.App.Languages
+	for _, v := range Languages {
+		fmt.Printf("Languages: %s\n", v)
+	}
+
+	// Автоопределение режима работы (Docker или локальное окружение)
+	adjustConfigForEnvironment(&cfg)
+
 	return &cfg, nil
 }
 
@@ -114,4 +139,51 @@ func LoadConfig(path string) (*Config, error) {
 func (p *PostgresConfig) DSN() string {
 	return fmt.Sprintf("postgres://%s:%s@%s:%s/%s?sslmode=%s",
 		p.User, p.Password, p.Host, p.Port, p.DBName, p.SSLMode)
+}
+
+// adjustConfigForEnvironment настраивает конфигурацию в зависимости от окружения
+func adjustConfigForEnvironment(cfg *Config) {
+	// Проверяем, запущены ли мы в Docker или локально
+	inDocker := os.Getenv("IN_DOCKER") == "true"
+
+	// Если мы не в Docker и настроены хосты для Docker, меняем их на локальные
+	if !inDocker {
+		// Для Redis
+		if cfg.Redis.Host == "redis" {
+			fmt.Println("Настраиваем Redis для локального запуска")
+			cfg.Redis.Host = "localhost"
+		}
+
+		// Для PostgreSQL, если установлен хост из Docker
+		pgHost := os.Getenv("POSTGRES_HOST")
+		if pgHost == "" && cfg.Postgres.Host == "${POSTGRES_HOST}" {
+			fmt.Println("Настраиваем PostgreSQL для локального запуска")
+			cfg.Postgres.Host = "localhost"
+
+			// Если не установлены другие переменные окружения для PostgreSQL, используем значения по умолчанию
+			if cfg.Postgres.Port == "${POSTGRES_PORT}" {
+				cfg.Postgres.Port = "5432"
+			}
+			if cfg.Postgres.User == "${POSTGRES_USER}" {
+				cfg.Postgres.User = "postgres"
+			}
+			if cfg.Postgres.Password == "${POSTGRES_PASSWORD}" {
+				cfg.Postgres.Password = "postgres"
+			}
+			if cfg.Postgres.DBName == "${POSTGRES_DB}" {
+				cfg.Postgres.DBName = "postgres"
+			}
+		}
+
+		// Проверяем DeepL API Key
+		if cfg.Translate.Key == "${DEEPL_API_KEY}" {
+			deeplKey := os.Getenv("DEEPL_API_KEY")
+			if deeplKey == "" {
+				fmt.Println("ВНИМАНИЕ: DEEPL_API_KEY не установлен в переменных окружения")
+			} else {
+				cfg.Translate.Key = deeplKey
+				fmt.Println("DeepL API Key успешно загружен из переменных окружения")
+			}
+		}
+	}
 }
