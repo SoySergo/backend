@@ -1,0 +1,7 @@
+
+
+ALTER TABLE users
+    ADD COLUMN is_active BOOLEAN DEFAULT TRUE;
+
+ALTER TABLE users
+    ADD COLUMN role TEXT DEFAULT 'user';

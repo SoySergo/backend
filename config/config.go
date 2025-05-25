@@ -16,6 +16,7 @@ type Config struct {
 	Logger    LoggerConfig
 	Redis     RedisConfig
 	Translate DeeplConfig
+	Auth      AuthConfig
 }
 
 // AppConfig содержит основные настройки приложения
@@ -74,6 +75,14 @@ type DeeplConfig struct {
 	MaxBatchSize     int
 }
 
+type AuthConfig struct {
+	AccessTokenTTL  time.Duration
+	RefreshTokenTTL time.Duration
+	JwtSecret       string
+	GoogleClientID  string
+	FacebookAppID   string
+}
+
 var Languages []string
 
 // LoadConfig загружает конфигурацию из файла и переменных окружения
@@ -115,6 +124,10 @@ func LoadConfig(path string) (*Config, error) {
 		return nil, fmt.Errorf("ошибка при разборе конфигурации: %w", err)
 	}
 
+	cfg.Auth.JwtSecret = os.ExpandEnv(cfg.Auth.JwtSecret)
+	cfg.Auth.GoogleClientID = os.ExpandEnv(cfg.Auth.GoogleClientID)
+	cfg.Auth.FacebookAppID = os.ExpandEnv(cfg.Auth.FacebookAppID)
+
 	if deeplKey := os.Getenv("DEEPL_API_KEY"); deeplKey != "" {
 		cfg.Translate.Key = deeplKey
 		fmt.Println("DEEPL_API_KEY установлен из переменной окружения")
@@ -123,6 +136,7 @@ func LoadConfig(path string) (*Config, error) {
 	// Отладочная информация о прочитанной конфигурации
 	fmt.Printf("Environment: %s\n", cfg.App.Environment)
 	fmt.Printf("DeepL API Key present: %t\n", cfg.Translate.Key != "")
+	fmt.Printf("Auth config: %v", cfg.Auth)
 
 	Languages = cfg.App.Languages
 	for _, v := range Languages {

@@ -1,9 +1,11 @@
-package user
+package userModule
 
 import (
 	"github.com/SoySergo/backend/internal/database"
-	repository "github.com/SoySergo/backend/internal/modules/user/repository"
-	service "github.com/SoySergo/backend/internal/modules/user/service"
+	userDomain "github.com/SoySergo/backend/internal/modules/user/domain"
+	userHttpHandler "github.com/SoySergo/backend/internal/modules/user/handler/http"
+	userRepository "github.com/SoySergo/backend/internal/modules/user/repository"
+	userService "github.com/SoySergo/backend/internal/modules/user/service"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/redis/go-redis/v9"
@@ -16,10 +18,14 @@ func RegisterUserModule(app *fiber.App,
 	redis *redis.Client,
 	logger *zap.Logger,
 
-) service.OwnerService {
-	ownerRepo := repository.NewOwnerRepository(db, logger)
-	ownerService := service.NewOwnerService(ownerRepo, logger)
+) (userService.OwnerService, *userDomain.UserService, *userHttpHandler.UserHandler) {
+	ownerRepo := userRepository.NewOwnerRepository(db, logger)
+	ownerService := userService.NewOwnerService(ownerRepo, logger)
 
-	return ownerService
+	userRepo := userRepository.NewUserRepository(db, logger)
+	userServ := userService.NewUserService(userRepo)
+	userHandler := userHttpHandler.NewUserHttpHandler(app, userServ)
+
+	return ownerService, &userServ, userHandler
 
 }

@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"runtime"
+
+	"github.com/go-playground/validator/v10"
 )
 
 var ErrEmptyResult = errors.New("no result found")
@@ -37,6 +39,12 @@ const (
 	ErrorTypeExternal ErrorType = "EXTERNAL_API"
 )
 
+// Для валидации
+type FieldError struct {
+	Field string `json:"field"`
+	Tag   string `json:"tag"`
+}
+
 // AppError представляет кастомную ошибку приложения
 type AppError struct {
 	Type      ErrorType // Тип ошибки
@@ -46,6 +54,7 @@ type AppError struct {
 	Function  string    // Функция, где произошла ошибка
 	Line      int       // Строка, где произошла ошибка
 	RequestID string    // ID запроса (если применимо)
+	Details   any       // здесь могут быть FieldError или строки
 }
 
 // Error возвращает строковое представление ошибки
@@ -77,6 +86,11 @@ func NewInternalError(err error, message string) *AppError {
 	return NewError(ErrorTypeInternal, err, message)
 }
 
+// NewInternalError создает новую внешнюю ошибку
+func NewExternalError(err error, message string) *AppError {
+	return NewError(ErrorTypeExternal, err, message)
+}
+
 // NewNotFoundError создает новую ошибку "не найдено"
 func NewNotFoundError(err error, message string) *AppError {
 	return NewError(ErrorTypeNotFound, err, message)
@@ -94,7 +108,20 @@ func NewDatabaseError(err error, message string) *AppError {
 
 // NewValidationError создает новую ошибку валидации
 func NewValidationError(err error, message string) *AppError {
-	return NewError(ErrorTypeValidation, err, message)
+	var details []FieldError
+
+	if ve, ok := err.(validator.ValidationErrors); ok {
+		for _, fe := range ve {
+			details = append(details, FieldError{
+				Field: fe.Field(),
+				Tag:   fe.Tag(),
+			})
+		}
+	}
+
+	appErr := NewError(ErrorTypeValidation, err, message)
+	appErr.Details = details
+	return appErr
 }
 
 // NewUnauthorizedError создает новую ошибку авторизации

@@ -14,6 +14,7 @@ import (
 	"github.com/SoySergo/backend/internal/database"
 	"github.com/SoySergo/backend/internal/logger"
 	"github.com/SoySergo/backend/internal/metrics"
+	"github.com/SoySergo/backend/internal/middlewares"
 	"github.com/SoySergo/backend/internal/modules"
 	"github.com/SoySergo/backend/internal/queue"
 	lRedis "github.com/SoySergo/backend/internal/redis"
@@ -63,20 +64,7 @@ func New(configPath string) (*App, error) {
 		WriteTimeout:          cfg.HTTP.WriteTimeout,
 		IdleTimeout:           cfg.HTTP.IdleTimeout,
 		DisableStartupMessage: true,
-		ErrorHandler: func(c *fiber.Ctx, err error) error {
-			log.Error("Необработанная ошибка в HTTP запросе",
-				zap.String("path", c.Path()),
-				zap.String("method", c.Method()),
-				zap.Error(err))
-
-			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-				"success": false,
-				"error": fiber.Map{
-					"code":    "INTERNAL_ERROR",
-					"message": "Внутренняя ошибка сервера",
-				},
-			})
-		},
+		ErrorHandler:          middlewares.ErrorHandler(log),
 	})
 
 	// Добавление middleware
@@ -123,7 +111,19 @@ func (a *App) Run() error {
 	// Init queues
 	queues := queue.NewQueues()
 	// Подключаем модули
-	modules.RegisterModules(a.fiber, db, redisClient, a.logger, translator, queues)
+	modules.RegisterModules(
+		a.fiber,
+		db,
+		redisClient,
+		a.logger,
+		translator,
+		queues,
+		a.config.Auth.AccessTokenTTL,
+		a.config.Auth.RefreshTokenTTL,
+		a.config.Auth.JwtSecret,
+		a.config.Auth.GoogleClientID,
+		a.config.Auth.FacebookAppID,
+	)
 
 	a.fiber.Get("/", func(c *fiber.Ctx) error {
 		start := time.Now()

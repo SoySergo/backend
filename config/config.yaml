@@ -40,3 +40,10 @@ deepl:
   maxRequest: 20
   windowDurationMs: 500
   maxBatchSize: 50
+
+auth:
+  accessTokenTTL: "15m"       # 15 минут
+  refreshTokenTTL: "720h"     # 30 дней
+  jwtSecret: "${JWT_SECRET}"
+  googleClientID: "${GOOGLE_CLIENT_ID}"
+  facebookAppID: "${FACEBOOK_CLIENT_ID}"
