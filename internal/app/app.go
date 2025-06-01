@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"strconv"
 	"syscall"
 	"time"
 
@@ -19,6 +20,8 @@ import (
 	"github.com/SoySergo/backend/internal/queue"
 	lRedis "github.com/SoySergo/backend/internal/redis"
 	"github.com/SoySergo/backend/internal/translator"
+	"github.com/SoySergo/backend/internal/utils"
+	jwtUtils "github.com/SoySergo/backend/internal/utils/jwt_utils"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/gofiber/fiber/v2/middleware/cors"
@@ -33,11 +36,13 @@ import (
 
 // App представляет собой основную структуру приложения
 type App struct {
-	config *config.Config
-	logger *zap.Logger
-	fiber  *fiber.App
-	db     *database.PostgresDB
-	redis  *redis.Client
+	config         *config.Config
+	logger         *zap.Logger
+	fiber          *fiber.App
+	db             *database.PostgresDB
+	redis          *redis.Client
+	AuthMiddleware *middlewares.AuthMiddleware
+	JwtService     jwtUtils.JWTService
 }
 
 func New(configPath string) (*App, error) {
@@ -67,18 +72,52 @@ func New(configPath string) (*App, error) {
 		ErrorHandler:          middlewares.ErrorHandler(log),
 	})
 
+	jwtService := jwtUtils.NewJWTService(
+		cfg.Auth.JwtSecret,
+		cfg.Auth.AccessTokenTTL,
+		cfg.Auth.RefreshTokenTTL,
+		log,
+	)
+
+	app.Group("/api/v1")
+
+	authMiddleware := middlewares.NewAuthMiddleware(jwtService, log)
+
 	// Добавление middleware
 	app.Use(cors.New())
 	app.Use(recover.New())
+	app.Use(middlewares.ContextInjector())
+	app.Use(authMiddleware.OptionalAuth())
 	app.Use(fiberLogger.New(fiberLogger.Config{
-		Format: "${time} | ${status} | ${latency} | ${method} ${path}\n",
+		Format: "${time} | ${status} | ${latency} | ${method} ${path} | ${userID} | ${requestID}\n",
+		CustomTags: map[string]fiberLogger.LogFunc{
+			"userID": func(output fiberLogger.Buffer, c *fiber.Ctx, data *fiberLogger.Data, extraParam string) (int, error) {
+				uid := c.Locals("user_id")
+				if uid != nil {
+					return output.WriteString(strconv.Itoa(uid.(int)))
+				}
+
+				return output.WriteString("Unauthorized")
+
+			},
+			"requestID": func(output fiberLogger.Buffer, c *fiber.Ctx, data *fiberLogger.Data, extraParam string) (int, error) {
+				rid, ok := c.Locals("request_id").(string)
+				if !ok {
+					return output.WriteString("-")
+				}
+				return output.WriteString(rid)
+			},
+		},
 	}))
+
 	app.Use(metrics.RequestMetricsMiddleware())
 
 	return &App{
-		config: cfg,
-		logger: log,
-		fiber:  app,
+		config:         cfg,
+		logger:         log,
+		fiber:          app,
+		AuthMiddleware: authMiddleware,
+		JwtService:     jwtService,
 	}, nil
 }
 
@@ -108,19 +147,22 @@ func (a *App) Run() error {
 		return err
 	}
 
+	// Инициация валидатора для языка
+	utils.InitLanguageValidator(a.config)
+
 	// Init queues
 	queues := queue.NewQueues()
 	// Подключаем модули
 	modules.RegisterModules(
+		ctx,
 		a.fiber,
 		db,
 		redisClient,
 		a.logger,
 		translator,
 		queues,
-		a.config.Auth.AccessTokenTTL,
-		a.config.Auth.RefreshTokenTTL,
-		a.config.Auth.JwtSecret,
+		a.AuthMiddleware,
+		a.JwtService,
 		a.config.Auth.GoogleClientID,
 		a.config.Auth.FacebookAppID,
 	)
