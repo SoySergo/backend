@@ -5,7 +5,7 @@ import (
 	"time"
 
 	rEstate "github.com/SoySergo/backend/internal/modules/resident_estate/domain"
-	residentEstateRepoDB "github.com/SoySergo/backend/internal/modules/resident_estate/repository/db"
+	residentEstateSerivce "github.com/SoySergo/backend/internal/modules/resident_estate/service"
 
 	"go.uber.org/zap"
 )
@@ -16,8 +16,9 @@ const (
 )
 
 func StartSaveWorker(
+	ctx context.Context,
 	queue <-chan rEstate.ResidentEstatePrepare,
-	repo residentEstateRepoDB.ResidentEstateRepository,
+	residentEstateService residentEstateSerivce.ParseResidentEstateService,
 	logger *zap.Logger) {
 
 	batch := make([]rEstate.ResidentEstatePrepare, 0, maxBatchSize)
@@ -27,10 +28,14 @@ func StartSaveWorker(
 
 	for {
 		select {
+		case <-ctx.Done():
+			logger.Info("[SaveWorker] Получен сигнал завершения — сохраняем оставшиеся данные...")
+			flushBatch(batch, residentEstateService, logger, "shutdown")
+			return
 		case obj, ok := <-queue:
 			if !ok {
 				logger.Info("[SaveWorker] Очередь закрыта. Сохраняем оставшиеся данные, если есть...")
-				flushBatch(batch, repo, logger, "queue closed")
+				flushBatch(batch, residentEstateService, logger, "queue closed")
 				return
 			}
 
@@ -39,7 +44,7 @@ func StartSaveWorker(
 
 			if len(batch) >= maxBatchSize {
 				logger.Debug("[SaveWorker] Достигнут лимит размера батча, инициируем сохранение", zap.Int("batch_size", len(batch)))
-				flushBatch(batch, repo, logger, "batch size limit")
+				flushBatch(batch, residentEstateService, logger, "batch size limit")
 				batch = batch[:0]
 				resetTimer(timer)
 			}
@@ -47,7 +52,7 @@ func StartSaveWorker(
 		case <-timer.C:
 			if len(batch) > 0 {
 				logger.Debug("[SaveWorker] Таймер истек, инициируем сохранение", zap.Int("batch_size", len(batch)))
-				flushBatch(batch, repo, logger, "timer expired")
+				flushBatch(batch, residentEstateService, logger, "timer expired")
 				batch = batch[:0]
 			} else {
 				logger.Debug("[SaveWorker] Таймер истек, но батч пуст — ничего не сохраняем")
@@ -57,7 +62,7 @@ func StartSaveWorker(
 	}
 }
 
-func flushBatch(batch []rEstate.ResidentEstatePrepare, repo residentEstateRepoDB.ResidentEstateRepository, logger *zap.Logger, reason string) {
+func flushBatch(batch []rEstate.ResidentEstatePrepare, serv residentEstateSerivce.ParseResidentEstateService, logger *zap.Logger, reason string) {
 	if len(batch) == 0 {
 		logger.Debug("[flushBatch] Пустой батч — ничего не сохраняем")
 		return
@@ -67,7 +72,7 @@ func flushBatch(batch []rEstate.ResidentEstatePrepare, repo residentEstateRepoDB
 
 	ctx := context.Background()
 
-	err := repo.SaveBatch(ctx, batch)
+	err := serv.SaveBatch(ctx, batch)
 	if err != nil {
 		logger.Error("Ошибка при сохранении resident estate батчем", zap.Error(err), zap.Int("batch_size", len(batch)))
 	} else {
