@@ -1,9 +1,20 @@
 package filterDomainRepository
 
-import "github.com/paulmach/orb/geojson"
+import (
+	"context"
+
+	filterDomain "github.com/SoySergo/backend/internal/modules/filter/domain"
+)
 
 type FilterGeometryRepository interface {
-	Create(geometry *geojson.Geometry) (uint64, error)
-	Delete(id uint64) error
-	GetByID(id uint64) (*geojson.Geometry, error)
+	CreateGeometry(ctx context.Context, geometry *filterDomain.FilterGeometry) (*filterDomain.FilterGeometry, error)
+	CreateRawGeometry(ctx context.Context, geometry *filterDomain.FilterGeometry) (*filterDomain.FilterGeometry, error)
+	DeleteGeometry(ctx context.Context, id uint64) error
+	GetByID(ctx context.Context, id int64) (*filterDomain.FilterGeometry, error)
+	GetGeometriesByFilterID(ctx context.Context, filterID int) ([]filterDomain.FilterGeometry, error)
+	GetRawGeometry(ctx context.Context, id int64) (*filterDomain.FilterGeometry, error)
+	UpdateGeometry(ctx context.Context, geometry *filterDomain.UpdateFilterGeometry) (*filterDomain.FilterGeometry, error)
+	UpdateBatchGeometry(ctx context.Context, geometries []filterDomain.UpdateFilterGeometry) ([]filterDomain.FilterGeometry, error)
+	CreateBatchGeometry(ctx context.Context, geometries []filterDomain.FilterGeometry) ([]filterDomain.FilterGeometry, error)
+	DeleteNoUsedRawGeometry(ctx context.Context) (int64, error)
 }

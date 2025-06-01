@@ -9,9 +9,10 @@ import (
 type FiltersResidentEstateRepository interface {
 	Create(ctx context.Context, filters *filterDomain.ResidentEstateFilter) (*filterDomain.ResidentEstateFilter, error)
 	Update(ctx context.Context, filters *filterDomain.ResidentEstateFilter) (*filterDomain.ResidentEstateFilter, error)
-	Delete(ctx context.Context, filterID int, userID int) error
-	GetListByUserID(ctx context.Context, userID int) ([]filterDomain.ResidentEstateFilter, error)
-	GetByID(ctx context.Context, userID, filterID int) (*filterDomain.ResidentEstateFilter, error)
-	GetLastUsed(ctx context.Context, userID int) (*filterDomain.ResidentEstateFilter, error)
-	LastUse(ctx context.Context, userID, filterID int) error
+	UpdateBuilder(ctx context.Context, filters *filterDomain.ResidentEstateFilter) (*filterDomain.ResidentEstateFilter, error)
+	Delete(ctx context.Context, filterID int64, userID int) error
+	GetListByUserID(ctx context.Context, userID int) ([]filterDomain.ResidentEstateFiltersFool, error)
+	GetByID(ctx context.Context, userID int, filterID int64) (*filterDomain.ResidentEstateFiltersFool, error)
+	GetLastUsed(ctx context.Context, userID int) (*filterDomain.ResidentEstateFiltersFool, error)
+	LastUse(ctx context.Context, userID int, filterID int64) error
 }

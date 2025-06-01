@@ -7,11 +7,11 @@ import (
 )
 
 type FiltersResidentEstateService interface {
-	Create(ctx context.Context, filters *filterDomain.ResidentEstateFilter) (*filterDomain.ResidentEstateFilter, error)
-	Update(ctx context.Context, filters *filterDomain.ResidentEstateFilter) (*filterDomain.ResidentEstateFilter, error)
-	Delete(ctx context.Context, filterID int, userID int) error
-	GetListByUserID(ctx context.Context, userID int) ([]filterDomain.ResidentEstateFilter, error)
-	GetByID(ctx context.Context, userID, filterID int) (*filterDomain.ResidentEstateFilter, error)
-	GetLastUsed(ctx context.Context, userID int) (*filterDomain.ResidentEstateFilter, error)
-	LastUse(ctx context.Context, userID, filterID int) error
+	CreateFilter(ctx context.Context, filter *filterDomain.ResidentEstateFiltersFool) (*filterDomain.ResidentEstateFiltersFool, error)
+	UpdateFilter(ctx context.Context, filter *filterDomain.ResidentEstateFiltersFool) (*filterDomain.ResidentEstateFiltersFool, error)
+	DeleteFilter(ctx context.Context, filterID int64, userID int) error
+	GetFiltersByUserID(ctx context.Context, userID int) ([]filterDomain.ResidentEstateFiltersFool, error)
+	GetFilterByID(ctx context.Context, userID int, filterID int64) (*filterDomain.ResidentEstateFiltersFool, error)
+	GetLastUsedFilter(ctx context.Context, userID int) (*filterDomain.ResidentEstateFiltersFool, error)
+	MarkFilterAsUsed(ctx context.Context, userID int, filterID int64) error
 }

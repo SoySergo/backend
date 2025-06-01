@@ -23,4 +23,5 @@ const (
 	MarkerView    MarkerFromFilterTypeEnum = "view"
 	MarkerLike    MarkerFromFilterTypeEnum = "like"
 	MarkerDislike MarkerFromFilterTypeEnum = "dislike"
+	MarkerAll     MarkerFromFilterTypeEnum = "all"
 )
