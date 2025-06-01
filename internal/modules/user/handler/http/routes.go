@@ -1,8 +1,8 @@
 package userHttpHandler
 
-import authMiddleware "github.com/SoySergo/backend/internal/modules/auth/middleware"
+import "github.com/SoySergo/backend/internal/middlewares"
 
-func (h *UserHandler) RegisterRoutes(authMdw *authMiddleware.AuthMiddleware) {
+func (h *UserHandler) RegisterRoutes(authMdw *middlewares.AuthMiddleware) {
 	api := h.app.Group("/api/v1")
 
 	users := api.Group("/users")

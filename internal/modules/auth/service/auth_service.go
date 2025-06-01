@@ -7,6 +7,7 @@ import (
 	"github.com/SoySergo/backend/internal/errors"
 	authDomain "github.com/SoySergo/backend/internal/modules/auth/domain"
 	userDomain "github.com/SoySergo/backend/internal/modules/user/domain"
+	jwtUtils "github.com/SoySergo/backend/internal/utils/jwt_utils"
 	"go.uber.org/zap"
 )
 
@@ -14,7 +15,7 @@ type authService struct {
 	userService       userDomain.UserService
 	refreshTokenRepo  authDomain.RefreshTokenRepository
 	socialAccountRepo authDomain.SocialAccountRepository
-	jwtService        authDomain.JWTService
+	jwtService        jwtUtils.JWTService
 	passwordService   authDomain.PasswordService
 	socialService     authDomain.SocialService
 	logger            *zap.Logger
@@ -24,7 +25,7 @@ func NewAuthService(
 	userService userDomain.UserService,
 	refreshTokenRepo authDomain.RefreshTokenRepository,
 	socialAccountRepo authDomain.SocialAccountRepository,
-	jwtService authDomain.JWTService,
+	jwtService jwtUtils.JWTService,
 	passwordService authDomain.PasswordService,
 	socialService authDomain.SocialService,
 	logger *zap.Logger,

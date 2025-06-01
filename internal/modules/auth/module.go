@@ -1,12 +1,11 @@
 package authModule
 
 import (
-	"time"
-
 	"github.com/SoySergo/backend/internal/database"
-	authDomain "github.com/SoySergo/backend/internal/modules/auth/domain"
+	"github.com/SoySergo/backend/internal/middlewares"
+	jwtUtils "github.com/SoySergo/backend/internal/utils/jwt_utils"
+
 	authHttpHandler "github.com/SoySergo/backend/internal/modules/auth/handler/http"
-	authMiddleware "github.com/SoySergo/backend/internal/modules/auth/middleware"
 	authRepository "github.com/SoySergo/backend/internal/modules/auth/repository"
 	authService "github.com/SoySergo/backend/internal/modules/auth/service"
 	userDomain "github.com/SoySergo/backend/internal/modules/user/domain"
@@ -15,9 +14,7 @@ import (
 )
 
 type AuthModule struct {
-	Handler    *authHttpHandler.AuthHandler
-	Middleware *authMiddleware.AuthMiddleware
-	Service    authDomain.AuthService
+	Handler *authHttpHandler.AuthHandler
 }
 
 func NewAuthModule(
@@ -25,11 +22,10 @@ func NewAuthModule(
 	db *database.PostgresDB,
 	userService userDomain.UserService,
 	logger *zap.Logger,
-	accessTokenTTL time.Duration,
-	refreshTokenTTL time.Duration,
-	jwtSecret string,
 	googleClientID string,
 	facebookAppID string,
+	authMiddleware *middlewares.AuthMiddleware,
+	jwtService jwtUtils.JWTService,
 ) *AuthModule {
 	// Repositories
 	refreshTokenRepo := authRepository.NewRefreshTokenRepository(db, logger)
@@ -37,7 +33,6 @@ func NewAuthModule(
 
 	// Services
 	passwordService := authService.NewPasswordService(logger)
-	jwtService := authService.NewJWTService(jwtSecret, accessTokenTTL, refreshTokenTTL, logger)
 	socialService := authService.NewSocialService(logger)
 
 	authSvc := authService.NewAuthService(
@@ -52,18 +47,11 @@ func NewAuthModule(
 
 	// Handlers and Middleware
 	authHandler := authHttpHandler.NewAuthHandler(app, authSvc, logger)
-	authMdw := authMiddleware.NewAuthMiddleware(jwtService, logger)
 
 	// Register routes
-	authHandler.RegisterRoutes(authMdw)
+	authHandler.RegisterRoutes(authMiddleware)
 
 	return &AuthModule{
-		Handler:    authHandler,
-		Middleware: authMdw,
-		Service:    authSvc,
+		Handler: authHandler,
 	}
-}
-
-func (m *AuthModule) GetMiddleware() *authMiddleware.AuthMiddleware {
-	return m.Middleware
 }

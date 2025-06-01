@@ -1,11 +1,11 @@
 package authHttpHandler
 
 import (
-	authMiddleware "github.com/SoySergo/backend/internal/modules/auth/middleware"
+	"github.com/SoySergo/backend/internal/middlewares"
 	"github.com/gofiber/fiber/v2"
 )
 
-func (h *AuthHandler) RegisterRoutes(authMiddleware *authMiddleware.AuthMiddleware) {
+func (h *AuthHandler) RegisterRoutes(authMiddleware *middlewares.AuthMiddleware) {
 	api := h.app.Group("/api/v1")
 
 	// Публичные роуты

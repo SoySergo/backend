@@ -13,6 +13,7 @@ import (
 	location "github.com/SoySergo/backend/internal/modules/location/service"
 	residentEstateDto "github.com/SoySergo/backend/internal/modules/resident_estate/api/dto"
 	"github.com/SoySergo/backend/internal/modules/resident_estate/domain"
+	residentEstateRepoDB "github.com/SoySergo/backend/internal/modules/resident_estate/repository/db"
 	userDto "github.com/SoySergo/backend/internal/modules/user/api/dto"
 	user "github.com/SoySergo/backend/internal/modules/user/service"
 	"github.com/SoySergo/backend/internal/queue"
@@ -25,27 +26,37 @@ import (
 
 type ParseResidentEstateService interface {
 	ProcessData(ctx context.Context, data []residentEstateDto.ResidentEstateInputFromParse)
+	SaveBatch(ctx context.Context, objects []domain.ResidentEstatePrepare) error
 }
 
 type ParseResidentEstate struct {
-	//repo ...
-	logger          *zap.Logger
-	queue           queue.Queues
-	ownerService    user.OwnerService
-	attrService     attributes.AttributesService
-	locationService location.LocationService
-	categoryService category.CategoryService
+	residentEstateRepo residentEstateRepoDB.ResidentEstateRepository
+	logger             *zap.Logger
+	queue              queue.Queues
+	ownerService       user.OwnerService
+	attrService        attributes.AttributesService
+	locationService    location.LocationService
+	categoryService    category.CategoryService
 }
 
 func NewParseResidentEstateService(
 	logger *zap.Logger,
 	queue queue.Queues,
+	residentEstateRepo residentEstateRepoDB.ResidentEstateRepository,
 	ownerService user.OwnerService,
 	attrService attributes.AttributesService,
 	locationService location.LocationService,
 	categoryService category.CategoryService,
 ) ParseResidentEstateService {
-	return &ParseResidentEstate{logger, queue, ownerService, attrService, locationService, categoryService}
+	return &ParseResidentEstate{
+		logger:             logger,
+		queue:              queue,
+		residentEstateRepo: residentEstateRepo,
+		ownerService:       ownerService,
+		attrService:        attrService,
+		locationService:    locationService,
+		categoryService:    categoryService,
+	}
 }
 
 func (s *ParseResidentEstate) ProcessData(
@@ -394,4 +405,8 @@ func (s *ParseResidentEstate) createTitle(
 	}
 	s.logger.Debug("finish create Title")
 	return nil
+}
+
+func (s *ParseResidentEstate) SaveBatch(ctx context.Context, objects []domain.ResidentEstatePrepare) error {
+	return s.residentEstateRepo.SaveBatch(ctx, objects)
 }

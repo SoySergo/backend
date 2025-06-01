@@ -2,6 +2,7 @@ package userModule
 
 import (
 	"github.com/SoySergo/backend/internal/database"
+	"github.com/SoySergo/backend/internal/middlewares"
 	userDomain "github.com/SoySergo/backend/internal/modules/user/domain"
 	userHttpHandler "github.com/SoySergo/backend/internal/modules/user/handler/http"
 	userRepository "github.com/SoySergo/backend/internal/modules/user/repository"
@@ -17,6 +18,7 @@ func RegisterUserModule(app *fiber.App,
 	db *database.PostgresDB,
 	redis *redis.Client,
 	logger *zap.Logger,
+	authMiddleware *middlewares.AuthMiddleware,
 
 ) (userService.OwnerService, *userDomain.UserService, *userHttpHandler.UserHandler) {
 	ownerRepo := userRepository.NewOwnerRepository(db, logger)

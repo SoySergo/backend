@@ -1,13 +1,14 @@
 package residentestate
 
 import (
+	"context"
+
 	"github.com/SoySergo/backend/internal/database"
 	"github.com/SoySergo/backend/internal/modules/attributes"
 	category "github.com/SoySergo/backend/internal/modules/category/service"
 	locationService "github.com/SoySergo/backend/internal/modules/location/service"
 	userService "github.com/SoySergo/backend/internal/modules/user/service"
 	"github.com/SoySergo/backend/internal/queue"
-	"github.com/SoySergo/backend/internal/worker"
 
 	handler "github.com/SoySergo/backend/internal/modules/resident_estate/api"
 	residentEstateRepoDB "github.com/SoySergo/backend/internal/modules/resident_estate/repository/db"
@@ -19,6 +20,7 @@ import (
 
 func RegisterResidentEstateModule(
 	app *fiber.App,
+	ctx context.Context,
 	db *database.PostgresDB,
 	logger *zap.Logger,
 	validator *validator.Validate,
@@ -27,26 +29,23 @@ func RegisterResidentEstateModule(
 	ownerService userService.OwnerService,
 	attrService attributes.AttributesService,
 	categoryService category.CategoryService,
-) {
+) service.ParseResidentEstateService {
 	residentEsRepo := residentEstateRepoDB.NewResidentEstateRepository(db, logger)
 	// Service
 	residentEstateService := service.NewParseResidentEstateService(
 		logger,
 		*queues,
+		residentEsRepo,
 		ownerService,
 		attrService,
 		locationService,
 		categoryService,
 	)
 
-	go worker.StartSaveWorker(
-		queues.SaveResidentQueue,
-		residentEsRepo,
-		logger,
-	)
-
 	// Handler
 	RegisterResidentEstateRoutes(app, logger, validator, residentEstateService)
+
+	return residentEstateService
 }
 
 func RegisterResidentEstateRoutes(
