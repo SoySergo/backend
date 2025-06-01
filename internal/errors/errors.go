@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"runtime"
+	"strings"
 
 	"github.com/go-playground/validator/v10"
 )
@@ -67,6 +68,11 @@ func (e *AppError) Unwrap() error {
 	return e.Err
 }
 
+func (e *AppError) WithDetails(details any) *AppError {
+	e.Details = details
+	return e
+}
+
 // NewError создает новую ошибку приложения
 func NewError(errType ErrorType, err error, message string) *AppError {
 	pc, _, line, _ := runtime.Caller(1)
@@ -76,6 +82,28 @@ func NewError(errType ErrorType, err error, message string) *AppError {
 		Type:     errType,
 		Err:      err,
 		Message:  message,
+		Function: fn.Name(),
+		Line:     line,
+	}
+}
+
+// Улучшенная версия NewError для автоматического определения модуля
+func NewErrorWithContext(errType ErrorType, err error, message string) *AppError {
+	pc, file, line, _ := runtime.Caller(1)
+	fn := runtime.FuncForPC(pc)
+
+	// Извлекаем имя модуля из пути к файлу
+	parts := strings.Split(file, "/")
+	module := "unknown"
+	if len(parts) >= 2 {
+		module = parts[len(parts)-2] // предпоследняя папка
+	}
+
+	return &AppError{
+		Type:     errType,
+		Err:      err,
+		Message:  message,
+		Module:   module,
 		Function: fn.Name(),
 		Line:     line,
 	}
@@ -136,7 +164,7 @@ func NewForbiddenError(err error, message string) *AppError {
 
 // NewEmptyResultError создает ошибку, когда не найден результат
 func NewEmptyResultError(message string) *AppError {
-	return NewError(ErrorTypeNotFound, ErrEmptyResult, message)
+	return NewErrorWithContext(ErrorTypeNotFound, ErrEmptyResult, message)
 }
 
 // Is проверяет, является ли ошибка определенного типа
