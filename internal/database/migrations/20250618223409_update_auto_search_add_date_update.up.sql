@@ -1,0 +1,4 @@
+
+ALTER TABLE auto_search_estate_settings
+ADD COLUMN date_update TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP;
+

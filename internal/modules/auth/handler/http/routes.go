@@ -5,8 +5,7 @@ import (
 	"github.com/gofiber/fiber/v2"
 )
 
-func (h *AuthHandler) RegisterRoutes(authMiddleware *middlewares.AuthMiddleware) {
-	api := h.app.Group("/api/v1")
+func (h *AuthHandler) RegisterRoutes(authMiddleware *middlewares.AuthMiddleware, api fiber.Router) {
 
 	// Публичные роуты
 	auth := api.Group("/auth")

@@ -43,7 +43,7 @@ func (s *FilterGeomService) GetFilterGeometries(ctx context.Context, filterID in
 }
 
 func (s *FilterGeomService) GetGeometryByID(ctx context.Context, id int64) (*filterDomain.FilterGeometry, error) {
-	geometry, err := s.filterGeomRepo.GetByID(ctx, id)
+	geometry, err := s.filterGeomRepo.GetByID(ctx, id, false)
 	if err != nil {
 		return nil, err
 	}
@@ -51,8 +51,12 @@ func (s *FilterGeomService) GetGeometryByID(ctx context.Context, id int64) (*fil
 	return geometry, nil
 }
 
+func (s *FilterGeomService) GetGeometriesByIDs(ctx context.Context, ids []int64, raw bool) ([]filterDomain.FilterGeometry, error) {
+	return s.filterGeomRepo.GetByIDs(ctx, ids, raw)
+}
+
 func (s *FilterGeomService) GetRawGeometryByID(ctx context.Context, id int64) (*filterDomain.FilterGeometry, error) {
-	return s.filterGeomRepo.GetRawGeometry(ctx, id)
+	return s.filterGeomRepo.GetByID(ctx, id, true)
 }
 
 func (s *FilterGeomService) DeleteFilterGeometry(ctx context.Context, geometryID uint64) error {

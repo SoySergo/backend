@@ -1,0 +1,2 @@
+ALTER TABLE auto_search_resident_estate_list 
+DROP CONSTRAINT IF EXISTS auto_search_resident_estate_list_estate_id_fkey;

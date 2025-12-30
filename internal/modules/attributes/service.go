@@ -4,7 +4,7 @@ import (
 	"context"
 
 	"github.com/SoySergo/backend/internal/errors"
-	domain "github.com/SoySergo/backend/internal/modules/attributes/domain"
+	attributesModels "github.com/SoySergo/backend/internal/modules/attributes/domain/models"
 	attributes "github.com/SoySergo/backend/internal/modules/attributes/repository"
 	"github.com/SoySergo/backend/internal/utils"
 
@@ -12,13 +12,14 @@ import (
 )
 
 type AttributesService interface {
-	GetOrCreateBatch(ctx context.Context, names []domain.AttributeTypeName) ([]domain.Attribute, error)
+	GetOrCreateBatch(ctx context.Context, names []attributesModels.AttributeTypeName) ([]attributesModels.Attribute, error)
 	MapIdsAttributesProcessing(
 		ctx context.Context,
-		attributes map[domain.AttributeTypeName][]uint64) (
+		attributes map[attributesModels.AttributeTypeName][]uint64) (
 		map[uint64][]int, error,
 	)
 	GetTranslationsWithIDs(ctx context.Context, ids map[int]struct{}, lang *string) (map[utils.TranslateMapKey]string, error)
+	GetAttributesForEstate(ctx context.Context, estateID uint64, lang string) ([]attributesModels.AttributeTranslationWithType, error)
 }
 
 type attrService struct {
@@ -31,7 +32,7 @@ func NewAttributesService(repo attributes.Repository, logger *zap.Logger) Attrib
 	return &attrService{repo, logger}
 }
 
-func (s *attrService) GetOrCreateBatch(ctx context.Context, attrs []domain.AttributeTypeName) ([]domain.Attribute, error) {
+func (s *attrService) GetOrCreateBatch(ctx context.Context, attrs []attributesModels.AttributeTypeName) ([]attributesModels.Attribute, error) {
 
 	foundOrNotFound, err := s.repo.GetIdsTypeName(ctx, attrs)
 	if err != nil {
@@ -50,13 +51,13 @@ func (s *attrService) GetOrCreateBatch(ctx context.Context, attrs []domain.Attri
 	s.logger.Debug("Get or create batch:", zap.Int("Found: ", len(found)))
 	s.logger.Debug("Get or create batch:", zap.Int("Not found: ", len(notFound)))
 
-	var sAttr []domain.Attribute
+	var sAttr []attributesModels.Attribute
 	if len(notFound) > 0 {
 
-		var attributes []domain.AttributeTypeName
+		var attributes []attributesModels.AttributeTypeName
 
 		for _, v := range notFound {
-			a := domain.AttributeTypeName{
+			a := attributesModels.AttributeTypeName{
 				Type: v.Type,
 				Name: v.Name,
 			}
@@ -69,7 +70,7 @@ func (s *attrService) GetOrCreateBatch(ctx context.Context, attrs []domain.Attri
 		}
 
 		// Выполнить перевод и сохранение переводов в фоне
-		go func(attrCopy []domain.Attribute) {
+		go func(attrCopy []attributesModels.Attribute) {
 			// Создаём новый контекст без привязки к основному, чтобы не зависеть от исходного ctx
 			bgCtx := context.Background()
 			s.logger.Debug("Start background translate:", zap.Int("Length: ", len(attrCopy)))
@@ -96,12 +97,12 @@ func (s *attrService) GetOrCreateBatch(ctx context.Context, attrs []domain.Attri
 
 func (s *attrService) MapIdsAttributesProcessing(
 	ctx context.Context,
-	attributes map[domain.AttributeTypeName][]uint64) (
+	attributes map[attributesModels.AttributeTypeName][]uint64) (
 	map[uint64][]int, error,
 ) {
 
 	// Собирают атрибуты тут, а потом по типу и имени найду в мапе ids объектов и прикреплю
-	var attrsTypeName []domain.AttributeTypeName
+	var attrsTypeName []attributesModels.AttributeTypeName
 	for i := range attributes {
 		attrsTypeName = append(attrsTypeName, i)
 	}
@@ -117,7 +118,7 @@ func (s *attrService) MapIdsAttributesProcessing(
 	transformedData := make(map[uint64][]int)
 
 	for _, attr := range result {
-		attrKey := domain.AttributeTypeName{
+		attrKey := attributesModels.AttributeTypeName{
 			Type: attr.Type,
 			Name: attr.Name,
 		}
@@ -136,7 +137,7 @@ func (s *attrService) MapIdsAttributesProcessing(
 	return transformedData, nil
 }
 
-func (s *attrService) CreateConnectionWithEstate(ctx context.Context, attributes []domain.AttributesConnectionWithEstate) error {
+func (s *attrService) CreateConnectionWithEstate(ctx context.Context, attributes []attributesModels.AttributesConnectionWithEstate) error {
 	err := s.repo.InsertConnectionWithEstate(ctx, attributes)
 	if err != nil {
 		return err
@@ -151,4 +152,8 @@ func (s *attrService) GetTranslationsWithIDs(
 	lang *string) (map[utils.TranslateMapKey]string, error) {
 
 	return s.repo.GetTranslationsWithIDs(ctx, ids, nil)
+}
+
+func (s *attrService) GetAttributesForEstate(ctx context.Context, estateID uint64, lang string) ([]attributesModels.AttributeTranslationWithType, error) {
+	return s.repo.GetAttributesForEstate(ctx, estateID, lang)
 }

@@ -121,6 +121,29 @@ func (s *MarkerService) GetMarkersByEstateIDs(ctx context.Context, estateIDs []u
 	return result, nil
 }
 
+func (s *MarkerService) GetUserMarkers(ctx context.Context, userID int, markerType string) ([]*markerDomain.Marker, error) {
+	if userID == 0 || markerType == "" {
+		return []*markerDomain.Marker{}, nil
+	}
+
+	filter := markerDomain.MarkerFilter{UserID: &userID}
+
+	// Добавляем тип маркера только если это не NoView
+	if markerType != string(markerDomain.MarkerTypeNoView) {
+		marker := (*markerDomain.MarkerType)(&markerType)
+		filter.MarkerType = marker
+		s.logger.Debug("marker after validate", zap.Any("marker", marker))
+	}
+
+	markers, err := s.GetMarkersByFilter(ctx, filter)
+	if err != nil {
+		return nil, err // Возвращаем ошибку вместо пустого ответа
+	}
+
+	s.logger.Debug("markers response", zap.Any("markers", markers))
+	return markers, nil
+}
+
 // GetMarkersByUserIDs получает маркеры по ID пользователей
 func (s *MarkerService) GetMarkersByUserIDs(ctx context.Context, userIDs []int) ([]*markerDomain.Marker, error) {
 	if len(userIDs) == 0 {
@@ -141,6 +164,22 @@ func (s *MarkerService) GetMarkersByUserIDs(ctx context.Context, userIDs []int) 
 
 	s.logger.Info("retrieved markers for users",
 		zap.Ints("user_ids", userIDs),
+		zap.Int("total_count", len(result)))
+
+	return result, nil
+}
+
+func (s *MarkerService) GetMarkersByFilter(ctx context.Context, filter markerDomain.MarkerFilter) ([]*markerDomain.Marker, error) {
+	dbMarkers, err := s.repo.GetMarkersByFilter(ctx, &filter)
+	if err != nil {
+		return nil, err
+	}
+
+	pendingMarkers := s.worker.GetAllPendingMarkers()
+	result := s.mergeMarkers(dbMarkers, pendingMarkers, &filter)
+
+	s.logger.Info("retrieved markers for filter",
+		zap.Any("filter", filter),
 		zap.Int("total_count", len(result)))
 
 	return result, nil

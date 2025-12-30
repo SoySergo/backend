@@ -189,40 +189,18 @@ func (r *filterGeometryRepository) GetGeometriesByFilterID(ctx context.Context, 
 	return geometries, nil
 }
 
-func (r *filterGeometryRepository) GetByID(ctx context.Context, id int64) (*filterDomain.FilterGeometry, error) {
-	query := `
-		SELECT id, ST_AsGeoJSON(geometry), last_used 
-		FROM filter_geometry_resident_estate 
-		WHERE id = $1`
-
-	var geometry filterDomain.FilterGeometry
-	var geomStr string
-	err := r.db.Pool.QueryRow(ctx, query, id).Scan(
-		&geometry.ID, &geomStr, &geometry.LastUsed,
-	)
-	if err != nil {
-		if err == pgx.ErrNoRows {
-			return nil, errors.NewEmptyResultError("geometry not found")
-		}
-		r.logger.Error("Failed to get geometries", zap.Error(err))
-		return nil, errors.NewDatabaseError(err, "failed to get geometries")
+func (r *filterGeometryRepository) GetByID(ctx context.Context, id int64, raw bool) (*filterDomain.FilterGeometry, error) {
+	var tName string
+	if raw {
+		tName = "raw_filter_geometry"
+	} else {
+		tName = "filter_geometry_resident_estate"
 	}
 
-	geom, err := geojson.UnmarshalGeometry([]byte(geomStr))
-	if err != nil {
-		r.logger.Error("Failed to unmarshal geometry", zap.Error(err))
-	}
-
-	geometry.Geometry = *geom
-
-	return &geometry, nil
-}
-
-func (r *filterGeometryRepository) GetRawGeometry(ctx context.Context, id int64) (*filterDomain.FilterGeometry, error) {
-	query := `
+	query := fmt.Sprintf(`
 		SELECT id, ST_AsGeoJSON(geometry), last_used 
-		FROM raw_filter_geometry 
-		WHERE id = $1`
+		FROM %s
+		WHERE id = $1`, tName)
 
 	var geometry filterDomain.FilterGeometry
 	var geomStr string
@@ -246,6 +224,60 @@ func (r *filterGeometryRepository) GetRawGeometry(ctx context.Context, id int64)
 	geometry.Geometry = *geom
 
 	return &geometry, nil
+}
+
+func (r *filterGeometryRepository) GetByIDs(ctx context.Context, ids []int64, raw bool) ([]filterDomain.FilterGeometry, error) {
+	var tName string
+	if raw {
+		tName = "raw_filter_geometry"
+	} else {
+		tName = "filter_geometry_resident_estate"
+	}
+
+	r.logger.Debug("Start getting geometries", zap.String("tableName", tName))
+
+	if len(ids) == 0 {
+		r.logger.Warn("GetByIDs called with empty ids")
+		return nil, nil
+	}
+	query := fmt.Sprintf(`
+		SELECT id, ST_AsGeoJSON(geometry), last_used 
+		FROM %s
+		WHERE id = ANY($1)`, tName)
+
+	rows, err := r.db.Pool.Query(ctx, query, ids)
+	if err != nil {
+		if err == pgx.ErrNoRows {
+			r.logger.Debug("GetByIDs", zap.String("geometry", "not found"))
+			return nil, errors.NewEmptyResultError("geometry not found")
+		}
+		r.logger.Error("Failed to get geometries", zap.Error(err))
+		return nil, errors.NewDatabaseError(err, "failed to get geometries")
+	}
+
+	var geometries []filterDomain.FilterGeometry
+	for rows.Next() {
+		var geometry filterDomain.FilterGeometry
+		var geomStr string
+
+		if err := rows.Scan(&geometry.ID, &geomStr, &geometry.LastUsed); err != nil {
+			r.logger.Warn("row scan failed", zap.Error(err))
+			continue
+		}
+		geom, err := geojson.UnmarshalGeometry([]byte(geomStr))
+		if err != nil {
+			r.logger.Error("Failed to unmarshal geometry", zap.Error(err))
+			return nil, errors.NewInternalError(err, "failed to unmarshal geometry to GeoJSON")
+		}
+
+		r.logger.Debug("GetByIDs", zap.Any("geometry", geom))
+
+		geometry.Geometry = *geom
+		geometries = append(geometries, geometry)
+
+	}
+
+	return geometries, nil
 }
 
 func (r *filterGeometryRepository) DeleteGeometry(ctx context.Context, geometryID uint64) error {

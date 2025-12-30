@@ -13,5 +13,6 @@ type FilterGeometryService interface {
 	DeleteFilterGeometry(ctx context.Context, geometryID uint64) error
 	GetGeometryByID(ctx context.Context, id int64) (*filterDomain.FilterGeometry, error)
 	GetRawGeometryByID(ctx context.Context, id int64) (*filterDomain.FilterGeometry, error)
+	GetGeometriesByIDs(ctx context.Context, ids []int64, raw bool) ([]filterDomain.FilterGeometry, error)
 	DeleteNoUsed(ctx context.Context) (int64, error)
 }

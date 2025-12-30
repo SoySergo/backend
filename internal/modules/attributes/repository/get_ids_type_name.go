@@ -8,13 +8,13 @@ import (
 
 	"github.com/SoySergo/backend/internal/errors"
 	"github.com/SoySergo/backend/internal/metrics"
-	attributes "github.com/SoySergo/backend/internal/modules/attributes/domain"
+	attributesModels "github.com/SoySergo/backend/internal/modules/attributes/domain/models"
 	"go.uber.org/zap"
 )
 
 func (r *pgRepo) GetIdsTypeName(
 	ctx context.Context,
-	attrs []attributes.AttributeTypeName,
+	attrs []attributesModels.AttributeTypeName,
 ) (
 	*IdsResp, error,
 ) {
@@ -39,9 +39,9 @@ func (r *pgRepo) GetIdsTypeName(
 			zap.String("operation", operation))
 	}
 
-	found := make([]attributes.Attribute, 0, len(attrs))
-	notFoundAttrs := make([]attributes.AttributeTypeName, 0)
-	nameToID := make(map[attributes.AttributeTypeName]attributes.Attribute)
+	found := make([]attributesModels.Attribute, 0, len(attrs))
+	notFoundAttrs := make([]attributesModels.AttributeTypeName, 0)
+	nameToID := make(map[attributesModels.AttributeTypeName]attributesModels.Attribute)
 
 	// Разбор кэша
 	for i, val := range cachedResults {
@@ -69,7 +69,7 @@ func (r *pgRepo) GetIdsTypeName(
 			continue
 		}
 
-		attr := attributes.Attribute{
+		attr := attributesModels.Attribute{
 			ID:   id,
 			Type: attrKey.Type,
 			Name: attrKey.Name,
@@ -102,7 +102,7 @@ func (r *pgRepo) GetIdsTypeName(
 		}
 		defer rows.Close()
 
-		foundAttrMap := make(map[attributes.AttributeTypeName]attributes.Attribute)
+		foundAttrMap := make(map[attributesModels.AttributeTypeName]attributesModels.Attribute)
 		cachePairs := make([]interface{}, 0)
 
 		for rows.Next() {
@@ -113,12 +113,12 @@ func (r *pgRepo) GetIdsTypeName(
 				continue
 			}
 
-			attr := attributes.Attribute{
+			attr := attributesModels.Attribute{
 				ID:   id,
 				Type: attrType,
 				Name: name,
 			}
-			attrKey := attributes.AttributeTypeName{Type: attrType, Name: name}
+			attrKey := attributesModels.AttributeTypeName{Type: attrType, Name: name}
 
 			r.logger.Debug("GetIdsTypeName",
 				zap.Any("Detected attribute in db: ", attr))
@@ -148,10 +148,10 @@ func (r *pgRepo) GetIdsTypeName(
 			}
 		}
 
-		notFound := make([]attributes.Attribute, 0)
+		notFound := make([]attributesModels.Attribute, 0)
 		for _, attr := range notFoundAttrs {
 			if _, ok := foundAttrMap[attr]; !ok {
-				notFound = append(notFound, attributes.Attribute{
+				notFound = append(notFound, attributesModels.Attribute{
 					ID:   0,
 					Type: attr.Type,
 					Name: attr.Name,
@@ -171,6 +171,6 @@ func (r *pgRepo) GetIdsTypeName(
 	metrics.ObserveDBQuery(operation, time.Since(start), nil)
 	return &IdsResp{
 		Found:    found,
-		NotFound: []attributes.Attribute{},
+		NotFound: []attributesModels.Attribute{},
 	}, nil
 }

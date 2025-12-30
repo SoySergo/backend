@@ -1,4 +1,4 @@
-package models
+package residentEstateModels
 
 type EstateCategory struct {
 	ID   int    `json:"id"`

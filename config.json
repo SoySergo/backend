@@ -1,0 +1,27 @@
+{
+  "log" : {
+    "level": "debug"
+  },
+  "client": {
+    "token": {
+      "hmac_secret_key": "12!afsgktewijascn1@#!2SDgglklaspdjb13sadjivbhSD12309Fdum;sa!"
+    },
+    "allowed_origins": ["*"]
+  },
+  "channel": {
+    "namespaces": [
+      {
+        "name": "autosearch",
+        "allow_user_limited_channels": true
+      }
+    ]
+  },
+  "admin": {
+    "enabled": true,
+    "password": "RiKGWjvQ1l0z7VkBjg9OaA",
+    "secret": "z4DAZmCg7Jf5GSoIoHXuOz3S0D6KO9U3V5_CZT-n4DgC-xHn_IcUEeSnPqGEVHF9mpFwiWKNk71RFCFbeW8RnA"
+  },
+  "http_api": {
+    "key": "hUdXyyLkuF930LctxEvjUD5CtdNxSBbZQV_u_TbwjkWUYxhNTCWFw5vuIlSIlwS9L5JvolCpNXU8Eogiz_ZenQ"
+  }
+}

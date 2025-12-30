@@ -17,7 +17,8 @@ import (
 	"github.com/SoySergo/backend/internal/metrics"
 	"github.com/SoySergo/backend/internal/middlewares"
 	"github.com/SoySergo/backend/internal/modules"
-	"github.com/SoySergo/backend/internal/queue"
+	"github.com/SoySergo/backend/pkg/idgen"
+
 	lRedis "github.com/SoySergo/backend/internal/redis"
 	"github.com/SoySergo/backend/internal/translator"
 	"github.com/SoySergo/backend/internal/utils"
@@ -43,6 +44,8 @@ type App struct {
 	redis          *redis.Client
 	AuthMiddleware *middlewares.AuthMiddleware
 	JwtService     jwtUtils.JWTService
+	modules        []modules.WorkerModule
+	cancelFunc     context.CancelFunc
 }
 
 func New(configPath string) (*App, error) {
@@ -121,9 +124,17 @@ func New(configPath string) (*App, error) {
 	}, nil
 }
 
+func (a *App) GetConfig() *config.Config {
+	return a.config
+}
+
 // Run запускает приложение
 func (a *App) Run() error {
-	ctx := context.Background()
+	ctx, cancel := context.WithCancel(context.Background())
+	a.cancelFunc = cancel
+
+	// Инициализация для генератора id
+	idgen.InitSonyflake(1)
 
 	// Подключение к базе данных
 	db, err := a.setupDatabase(ctx)
@@ -150,17 +161,15 @@ func (a *App) Run() error {
 	// Инициация валидатора для языка
 	utils.InitLanguageValidator(a.config)
 
-	// Init queues
-	queues := queue.NewQueues()
 	// Подключаем модули
-	modules.RegisterModules(
+	a.modules = modules.RegisterModules(
 		ctx,
 		a.fiber,
+		a.config,
 		db,
 		redisClient,
 		a.logger,
 		translator,
-		queues,
 		a.AuthMiddleware,
 		a.JwtService,
 		a.config.Auth.GoogleClientID,
@@ -276,6 +285,16 @@ func (a *App) waitForShutdown(serverShutdown chan struct{}) error {
 // Shutdown корректно завершает работу приложения
 func (a *App) Shutdown() error {
 	a.logger.Info("Начало корректного завершения работы приложения")
+
+	// Сигнализируем всем, кто использует контекст
+	if a.cancelFunc != nil {
+		a.cancelFunc()
+	}
+
+	// Завершение воркер-модулей
+	for _, m := range a.modules {
+		m.Stop()
+	}
 
 	// Завершаем работу HTTP сервера с таймаутом
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)

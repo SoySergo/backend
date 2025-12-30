@@ -26,6 +26,7 @@ func NewAuthModule(
 	facebookAppID string,
 	authMiddleware *middlewares.AuthMiddleware,
 	jwtService jwtUtils.JWTService,
+	api fiber.Router,
 ) *AuthModule {
 	// Repositories
 	refreshTokenRepo := authRepository.NewRefreshTokenRepository(db, logger)
@@ -49,7 +50,7 @@ func NewAuthModule(
 	authHandler := authHttpHandler.NewAuthHandler(app, authSvc, logger)
 
 	// Register routes
-	authHandler.RegisterRoutes(authMiddleware)
+	authHandler.RegisterRoutes(authMiddleware, api)
 
 	return &AuthModule{
 		Handler: authHandler,

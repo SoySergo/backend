@@ -1,6 +1,8 @@
 package jwtUtils
 
 import (
+	"fmt"
+	"strconv"
 	"time"
 
 	"github.com/SoySergo/backend/internal/errors"
@@ -25,10 +27,12 @@ func NewJWTService(secretKey string, accessTokenTTL, refreshTokenTTL time.Durati
 }
 
 type Claims struct {
-	UserID int    `json:"user_id"`
-	Email  string `json:"email"`
-	Role   string `json:"role"`
-	Type   string `json:"type"`
+	UserID   int      `json:"user_id"`
+	Sub      string   `json:"sub"`
+	Channels []string `json:"channels"`
+	Email    string   `json:"email"`
+	Role     string   `json:"role"`
+	Type     string   `json:"type"`
 	jwt.RegisteredClaims
 }
 
@@ -37,10 +41,12 @@ func (s *jwtService) GenerateTokens(userID int, email, role string) (accessToken
 
 	// Access Token
 	accessClaims := &Claims{
-		UserID: userID,
-		Email:  email,
-		Role:   role,
-		Type:   "access",
+		UserID:   userID,
+		Sub:      strconv.Itoa(userID),
+		Channels: []string{fmt.Sprintf("autosearch:%d", userID)},
+		Email:    email,
+		Role:     role,
+		Type:     "access",
 		RegisteredClaims: jwt.RegisteredClaims{
 			ExpiresAt: jwt.NewNumericDate(now.Add(s.accessTokenTTL)),
 			IssuedAt:  jwt.NewNumericDate(now),

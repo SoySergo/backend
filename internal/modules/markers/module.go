@@ -14,13 +14,14 @@ import (
 )
 
 type MarkerModule struct {
+	service *markerService.MarkerService
 	handler *markerHttpHandler.MarkerHandler
 	worker  *markerWorker.MarkerWorker
 	logger  *zap.Logger
 }
 
 // NewModule создает новый модуль маркеров
-func NewModule(db *database.PostgresDB, logger *zap.Logger, api fiber.Router) *MarkerModule {
+func NewModule(db *database.PostgresDB, logger *zap.Logger) *MarkerModule {
 	// Инициализируем слои
 	repo := markerRepository.NewMarkerRepository(db, logger)
 	markerWorker := markerWorker.NewMarkerWorker(repo, logger)
@@ -28,6 +29,7 @@ func NewModule(db *database.PostgresDB, logger *zap.Logger, api fiber.Router) *M
 	handler := markerHttpHandler.NewMarkerHandler(svc, logger)
 
 	return &MarkerModule{
+		service: svc,
 		handler: handler,
 		worker:  markerWorker,
 		logger:  logger,
@@ -42,8 +44,8 @@ func (m *MarkerModule) Start(ctx context.Context) {
 
 // Stop останавливает модуль
 func (m *MarkerModule) Stop() {
-	m.worker.Stop()
 	m.logger.Info("markers module stopped")
+	m.worker.Stop()
 }
 
 // RegisterRoutes регистрирует роуты модуля
@@ -60,4 +62,9 @@ func (m *MarkerModule) GetHandler() *markerHttpHandler.MarkerHandler {
 // GetWorker возвращает воркер (для мониторинга)
 func (m *MarkerModule) GetWorker() *markerWorker.MarkerWorker {
 	return m.worker
+}
+
+// GetService возвращает воркер (для мониторинга)
+func (m *MarkerModule) GetService() *markerService.MarkerService {
+	return m.service
 }

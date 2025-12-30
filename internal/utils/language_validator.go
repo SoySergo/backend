@@ -51,13 +51,33 @@ func ValidateLanguage(lang string) *errors.AppError {
 // NormalizeLanguage нормализует язык (убирает пробелы)
 func NormalizeLanguage(lang string) string {
 	if lang == "" {
-		// Возвращаем первый язык из конфига как по умолчанию
-		if len(supportedLanguagesList) > 0 {
-			return supportedLanguagesList[0]
-		}
+
 		fmt.Printf("use default 'es'")
 
 		return "es" // fallback
 	}
 	return strings.TrimSpace(lang)
+}
+
+// NormalizeAndValidateLanguage нормализует, проверяет и приводит язык к поддерживаемому формату
+func NormalizeAndValidateLanguage(lang string) string {
+	if lang == "" {
+		fmt.Println("language empty, using default 'es'")
+		return "es"
+	}
+
+	trimmedLang := strings.TrimSpace(lang)
+
+	// Приведение к нижнему регистру для поиска
+	normalized := strings.ToLower(trimmedLang)
+
+	// Сопоставление с поддерживаемыми языками без учёта регистра
+	for _, supported := range supportedLanguagesList {
+		if strings.ToLower(supported) == normalized {
+			return supported // возвращаем оригинальный (с регистром) вариант из списка
+		}
+	}
+
+	fmt.Printf("language '%s' not supported, using default 'es'\n", lang)
+	return "es"
 }

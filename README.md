@@ -51,7 +51,7 @@
 - Запустить миграции: docker-compose up migrations
 - Узнать версию (Локально): migrate -database "postgres://name:password@localhost:5433/rent_db?sslmode=disable" -path ../internal/database/migrations version
 
-- Откатить миграцию: docker-compose run --rm migrations -path=/migrations -database=postgres://name:password@postgres:5433/rent_db?sslmode=disable down 1
+- Откатить миграцию: migrate -database "postgres://<name>:<pass>@localhost:5433/rent_db?sslmode=disable" -path ./internal/database/migrations force 20250525111851
 
 ## Установить расширения postgres
 

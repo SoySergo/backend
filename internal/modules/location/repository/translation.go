@@ -8,13 +8,15 @@ import (
 
 	"github.com/SoySergo/backend/internal/errors"
 	"github.com/SoySergo/backend/internal/metrics"
+	locationModels "github.com/SoySergo/backend/internal/modules/location/domain/models"
 	"github.com/SoySergo/backend/internal/translator"
 	"github.com/SoySergo/backend/internal/utils"
 	"go.uber.org/zap"
 )
 
-func (r *LocationRepo) AdministrativeAllTranslations(ctx context.Context, adminID int) (*[]translator.TranslationField, error) {
+func (r *LocationRepo) AdministrativeAllTranslations(ctx context.Context, adminID int) ([]translator.TranslationField, error) {
 
+	r.logger.Debug("Start admin operation")
 	operation := "Location.Repository.AdministrativeAllTranslations"
 	var result []translator.TranslationField
 
@@ -26,21 +28,26 @@ func (r *LocationRepo) AdministrativeAllTranslations(ctx context.Context, adminI
 		// 2a) Redis.Get вернул значение → кеш-хит
 		if err := json.Unmarshal([]byte(cachedJSON), &result); err == nil {
 			r.logger.Debug("cache hit", zap.String("key", cacheKey))
-			return &result, nil
+			return result, nil
 		}
 		// 2b) Если не смогли распарсить JSON — логируем и падаем в DB
 		r.logger.Warn("cache unmarshal failed, will reload from DB", zap.Error(err))
 	}
 
+	r.logger.Debug("Get admin in db", zap.Int("id", adminID))
 	query := `
         SELECT id, language, name
         FROM translate_administrative
         WHERE administrative_id = $1`
+
 	rows, err := r.db.Pool.Query(ctx, query, adminID)
+
 	if err != nil {
 		r.logger.Error("DB query failed",
 			zap.Error(err),
-			zap.String("operation", operation))
+			zap.String("operation", operation),
+			zap.Any("Rows", rows),
+		)
 		metrics.ObserveError("DATABASE", operation)
 		return nil, errors.NewDatabaseError(err, "failed to fetch translations")
 	}
@@ -63,14 +70,14 @@ func (r *LocationRepo) AdministrativeAllTranslations(ctx context.Context, adminI
 	marshaled, err := json.Marshal(result)
 	if err != nil {
 		r.logger.Warn("failed to marshal translations for cache", zap.Error(err))
-		return &result, nil
+		return result, nil
 	}
 	// TTL можно выставить по желанию, здесь — час
 	if err := r.redis.Set(ctx, cacheKey, marshaled, time.Hour*24*30).Err(); err != nil {
 		r.logger.Warn("failed to set translations cache", zap.String("key", cacheKey), zap.Error(err))
 	}
 
-	return &result, nil
+	return result, nil
 }
 
 func (r *LocationRepo) AdministrativeBatchTranslations(
@@ -176,6 +183,52 @@ func (r *LocationRepo) AdministrativeBatchTranslations(
 				r.logger.Warn("failed to update redis cache", zap.String("key", cacheKey), zap.Error(err))
 			}
 		}
+	}
+
+	return result, nil
+}
+
+func (r *LocationRepo) GetAdministrative(ctx context.Context, adminID int) (locationModels.AddressField, error) {
+
+	operation := "Location.Repository.AdministrativeAllTranslations"
+	var result locationModels.AddressField
+
+	cacheKey := fmt.Sprintf("administrative:%d:original", adminID)
+
+	// 2) Пытаемся достать из кэша.
+	cachedJSON, err := r.redis.Get(ctx, cacheKey).Result()
+	if err == nil {
+		// 2a) Redis.Get вернул значение → кеш-хит
+		if err := json.Unmarshal([]byte(cachedJSON), &result); err == nil {
+			r.logger.Debug("cache hit", zap.String("key", cacheKey))
+			return result, nil
+		}
+		// 2b) Если не смогли распарсить JSON — логируем и падаем в DB
+		r.logger.Warn("cache unmarshal failed, will reload from DB", zap.Error(err))
+	}
+
+	query := `
+        SELECT id, name
+        FROM administrative
+        WHERE id = $1`
+
+	err = r.db.Pool.QueryRow(ctx, query, adminID).Scan(&result.ID, &result.Name)
+	if err != nil {
+		r.logger.Error("DB query failed",
+			zap.Error(err),
+			zap.String("operation", operation))
+		metrics.ObserveError("DATABASE", operation)
+		return result, errors.NewDatabaseError(err, "failed to fetch translations")
+	}
+
+	marshaled, err := json.Marshal(result)
+	if err != nil {
+		r.logger.Warn("failed to marshal translations for cache", zap.Error(err))
+		return result, nil
+	}
+
+	if err := r.redis.Set(ctx, cacheKey, marshaled, time.Hour*24*30).Err(); err != nil {
+		r.logger.Warn("failed to set cache", zap.String("key", cacheKey), zap.Error(err))
 	}
 
 	return result, nil

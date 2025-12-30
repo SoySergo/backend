@@ -1,91 +1,49 @@
-package service
+package residentEstateService
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"strings"
 
 	"github.com/SoySergo/backend/config"
-	"github.com/SoySergo/backend/internal/modules/attributes"
-	attributeDomain "github.com/SoySergo/backend/internal/modules/attributes/domain"
-	category "github.com/SoySergo/backend/internal/modules/category/service"
+	attributesModels "github.com/SoySergo/backend/internal/modules/attributes/domain/models"
+	autoSearchDomain "github.com/SoySergo/backend/internal/modules/autosearch/domain"
 	locationDomain "github.com/SoySergo/backend/internal/modules/location/domain"
-	location "github.com/SoySergo/backend/internal/modules/location/service"
-	residentEstateDto "github.com/SoySergo/backend/internal/modules/resident_estate/api/dto"
-	"github.com/SoySergo/backend/internal/modules/resident_estate/domain"
-	residentEstateRepoDB "github.com/SoySergo/backend/internal/modules/resident_estate/repository/db"
-	userDto "github.com/SoySergo/backend/internal/modules/user/api/dto"
-	user "github.com/SoySergo/backend/internal/modules/user/service"
-	"github.com/SoySergo/backend/internal/queue"
+	residentEstateDomain "github.com/SoySergo/backend/internal/modules/resident_estate/domain"
+	residentEstateDto "github.com/SoySergo/backend/internal/modules/resident_estate/domain/dto"
+	residentEstateModels "github.com/SoySergo/backend/internal/modules/resident_estate/domain/models"
+	"github.com/SoySergo/backend/pkg/idgen"
+
+	userDomain "github.com/SoySergo/backend/internal/modules/user/domain"
 	"github.com/SoySergo/backend/internal/utils"
 	"github.com/gosimple/slug"
 	"github.com/paulmach/orb/geojson"
-	"github.com/sony/sonyflake"
 	"go.uber.org/zap"
 )
 
-type ParseResidentEstateService interface {
-	ProcessData(ctx context.Context, data []residentEstateDto.ResidentEstateInputFromParse)
-	SaveBatch(ctx context.Context, objects []domain.ResidentEstatePrepare) error
-}
-
-type ParseResidentEstate struct {
-	residentEstateRepo residentEstateRepoDB.ResidentEstateRepository
-	logger             *zap.Logger
-	queue              queue.Queues
-	ownerService       user.OwnerService
-	attrService        attributes.AttributesService
-	locationService    location.LocationService
-	categoryService    category.CategoryService
-}
-
-func NewParseResidentEstateService(
-	logger *zap.Logger,
-	queue queue.Queues,
-	residentEstateRepo residentEstateRepoDB.ResidentEstateRepository,
-	ownerService user.OwnerService,
-	attrService attributes.AttributesService,
-	locationService location.LocationService,
-	categoryService category.CategoryService,
-) ParseResidentEstateService {
-	return &ParseResidentEstate{
-		logger:             logger,
-		queue:              queue,
-		residentEstateRepo: residentEstateRepo,
-		ownerService:       ownerService,
-		attrService:        attrService,
-		locationService:    locationService,
-		categoryService:    categoryService,
-	}
-}
-
-func (s *ParseResidentEstate) ProcessData(
+func (s *ResidentEstateServ) ProcessData(
 	ctx context.Context,
 	data []residentEstateDto.ResidentEstateInputFromParse,
 ) {
 
 	s.logger.Debug("Log in ProcessData")
-	var sf = sonyflake.NewSonyflake(sonyflake.Settings{})
 
-	var owners []userDto.OwnerEstateCreate
-	var prepareEstates []domain.ResidentEstatePrepare
+	var owners []userDomain.OwnerEstateCreate
+	var prepareEstates []residentEstateDomain.ResidentEstatePrepare
 
 	//attributes Хранят в ключе тип и имя (characteristics name)
 	// а в значении слайс айдишников объекта
-	attributes := make(map[attributeDomain.AttributeTypeName][]uint64)
+	attributes := make(map[attributesModels.AttributeTypeName][]uint64)
 	locationPoints := make(map[uint64]geojson.Point)
 
 	for _, item := range data {
 		// Создание ID объекта недвижимости
-		id, err := sf.NextID()
-		if err != nil {
-			s.logger.Error("error generate ID", zap.Error(err))
-			continue
-		}
+		id := idgen.GenerateID()
 
-		owner := userDto.OwnerEstateCreate{
+		owner := userDomain.OwnerEstateCreate{
 			EstateID: id,
-			Owner: userDto.Owner{
+			Owner: userDomain.Owner{
 				Name:        item.Owner.Name,
 				IsOwner:     item.Owner.IsOwner,
 				CompanyName: item.Owner.CompanyName,
@@ -96,21 +54,21 @@ func (s *ParseResidentEstate) ProcessData(
 
 		if item.Characteristics != nil {
 			for _, v := range *item.Characteristics {
-				attrKey := attributeDomain.AttributeTypeName{Type: "chatacteristics", Name: v}
+				attrKey := attributesModels.AttributeTypeName{Type: "charatacteristics", Name: v}
 				attributes[attrKey] = append(attributes[attrKey], id)
 			}
 		}
 
 		if item.Amenities != nil {
 			for _, v := range *item.Amenities {
-				attrKey := attributeDomain.AttributeTypeName{Type: "amenities", Name: v}
+				attrKey := attributesModels.AttributeTypeName{Type: "amenities", Name: v}
 				attributes[attrKey] = append(attributes[attrKey], id)
 			}
 		}
 
 		if item.LookTenants != nil {
 			for _, v := range *item.LookTenants {
-				attrKey := attributeDomain.AttributeTypeName{Type: "lookTenants", Name: v}
+				attrKey := attributesModels.AttributeTypeName{Type: "lookTenants", Name: v}
 				attributes[attrKey] = append(attributes[attrKey], id)
 			}
 		}
@@ -122,8 +80,16 @@ func (s *ParseResidentEstate) ProcessData(
 
 		locationPoints[id] = item.Address.Coordinates
 
+		var prevMedia string
+		for _, v := range item.Media {
+			if v.Type == "photo" && v.Idx == 0 {
+				prevMedia = v.WebUrl
+				break
+			}
+		}
+
 		// Создаем заготовку для объекта недвижимости
-		estate := domain.ResidentEstatePrepare{
+		estate := residentEstateDomain.ResidentEstatePrepare{
 			Id: id,
 			// OwnerID будет установлен позже
 			CategoryID:     item.CategoryID,
@@ -139,7 +105,8 @@ func (s *ParseResidentEstate) ProcessData(
 			HouseTypeId:    item.HouseTypeId,
 			Link:           item.Link,
 			Media:          item.Media,
-			Description:    "",
+			Description:    item.Description,
+			PreviewMedia:   prevMedia,
 		}
 		estate.CreateDate()
 
@@ -201,12 +168,12 @@ func (s *ParseResidentEstate) ProcessData(
 			prepareEstates[i].OwnerID = ownerID
 			s.logger.Debug("Owner Found for Estate",
 				zap.Uint64("EstateID: ", estateId),
-				zap.Uint64("OwnerID: ", ownerID),
+				zap.Int("OwnerID: ", ownerID),
 			)
 		} else {
 			s.logger.Debug("Owner Not Found for Estate",
 				zap.Uint64("EstateID: ", estateId),
-				zap.Uint64("OwnerID: ", ownerID),
+				zap.Int("OwnerID: ", ownerID),
 			)
 		}
 
@@ -285,7 +252,59 @@ func (s *ParseResidentEstate) ProcessData(
 			"Add to queue SaveResidentQueue",
 			zap.Int("estateID: ", int(prepareEstates[i].Id)))
 
-		s.queue.SaveResidentQueue <- prepareEstates[i]
+		coordStr, err := json.Marshal(prepareEstates[i].Location)
+		if err != nil {
+			s.logger.Error("Error marshaled coordinates", zap.Error(err))
+		}
+
+		// Сохранить в кэш
+		s.SaveRawEstate(ctx, &residentEstateModels.ResidentEstateBase{
+			ID:             &estateId,
+			OwnerID:        prepareEstates[i].OwnerID,
+			CategoryID:     prepareEstates[i].CategoryID,
+			CountryID:      prepareEstates[i].CountryID,
+			RegionID:       prepareEstates[i].RegionID,
+			ProvinceID:     prepareEstates[i].ProvinceID,
+			CityID:         prepareEstates[i].CityID,
+			DistrictID:     &prepareEstates[i].DistrictID,
+			NeighborhoodID: &prepareEstates[i].NeighborhoodID,
+			Street:         *prepareEstates[i].Street,
+			House:          *prepareEstates[i].House,
+			IsHouseVisible: prepareEstates[i].IsHouseVisible,
+			Transport:      prepareEstates[i].Transport,
+			Location:       string(coordStr),
+			Slug:           prepareEstates[i].Slug,
+			Title:          prepareEstates[i].Title,
+			Price:          prepareEstates[i].Price,
+			Area:           prepareEstates[i].Area,
+			Rooms:          prepareEstates[i].Rooms,
+			Floor:          prepareEstates[i].Floor,
+			Floors:         prepareEstates[i].Floors,
+			HouseTypeID:    &prepareEstates[i].HouseTypeId,
+			Link:           prepareEstates[i].Link,
+			PreviewMedia:   &prepareEstates[i].PreviewMedia,
+			DateCreate:     prepareEstates[i].DateCreate,
+			DateUpdate:     prepareEstates[i].DateUpdate,
+		})
+
+		// В очередь на Подбор
+		s.queueMQ.AddInProcessBuffer(autoSearchDomain.PropertyMatchCriteria{
+			ID:             prepareEstates[i].Id,
+			CountryID:      prepareEstates[i].CountryID,
+			RegionID:       prepareEstates[i].RegionID,
+			ProvinceID:     prepareEstates[i].ProvinceID,
+			CityID:         prepareEstates[i].CityID,
+			DistrictID:     &prepareEstates[i].DistrictID,
+			NeighborhoodID: &prepareEstates[i].NeighborhoodID,
+			CategoryID:     prepareEstates[i].CategoryID,
+			Price:          prepareEstates[i].Price,
+			Rooms:          prepareEstates[i].Rooms,
+			Area:           prepareEstates[i].Area,
+			Coordinates:    prepareEstates[i].Location,
+		})
+
+		// В очередь на сохранение
+		s.queue.Add(prepareEstates[i])
 
 	}
 
@@ -300,7 +319,7 @@ func (s *ParseResidentEstate) ProcessData(
 
 }
 
-func (s *ParseResidentEstate) createSlug(estate *domain.ResidentEstatePrepare, location locationDomain.ReversLocationRaw) {
+func (s *ResidentEstateServ) createSlug(estate *residentEstateDomain.ResidentEstatePrepare, location locationDomain.ReversLocationRaw) {
 	var parts []string
 
 	// Словарь соответствия категорий
@@ -328,9 +347,9 @@ func (s *ParseResidentEstate) createSlug(estate *domain.ResidentEstatePrepare, l
 	estate.Slug = result
 }
 
-func (s *ParseResidentEstate) createTitle(
+func (s *ResidentEstateServ) createTitle(
 	ctx context.Context,
-	estate *domain.ResidentEstatePrepare,
+	estate *residentEstateDomain.ResidentEstatePrepare,
 	location locationDomain.ReversLocationRaw,
 	translatedCities map[utils.TranslateMapKey]string) error {
 
@@ -344,11 +363,11 @@ func (s *ParseResidentEstate) createTitle(
 		return err
 	}
 
-	for _, v := range *tCategories {
+	for lang, value := range tCategories {
 		translatedCategories[utils.TranslateMapKey{
 			ID:       estate.CategoryID,
-			Language: v.Language,
-		}] = v.Name
+			Language: lang,
+		}] = value
 
 	}
 	if location.CityID == nil {
@@ -368,6 +387,8 @@ func (s *ParseResidentEstate) createTitle(
 		"fr":    "À louer : %s à %s, %v € par mois",
 		"it":    "In affitto: %s a %s, %v € al mese",
 	}
+
+	titleMap := make(map[string]string)
 
 	// Генерация title'ов
 	for _, lang := range config.Languages {
@@ -398,15 +419,18 @@ func (s *ParseResidentEstate) createTitle(
 
 		name := fmt.Sprintf(tpl, catName, cityName, estate.Price)
 
-		estate.Title = append(estate.Title, domain.SeoField{
-			Language: lang,
-			Name:     name,
-		})
+		titleMap[lang] = name
+
+		// estate.Title = append(estate.Title, residentEstateDomain.SeoField{
+		// 	Language: lang,
+		// 	Name:     name,
+		// })
 	}
+	estate.Title = titleMap
 	s.logger.Debug("finish create Title")
 	return nil
 }
 
-func (s *ParseResidentEstate) SaveBatch(ctx context.Context, objects []domain.ResidentEstatePrepare) error {
+func (s *ResidentEstateServ) SaveBatch(ctx context.Context, objects []residentEstateDomain.ResidentEstatePrepare) error {
 	return s.residentEstateRepo.SaveBatch(ctx, objects)
 }

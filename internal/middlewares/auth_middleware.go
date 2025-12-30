@@ -27,7 +27,8 @@ func (m *AuthMiddleware) AuthRequired() fiber.Handler {
 	return func(c *fiber.Ctx) error {
 
 		// Уже распарсено? Продолжаем
-		if _, ok := c.Locals("user_id").(string); ok {
+		if id, ok := c.Locals("user_id").(string); ok {
+			m.logger.Debug("AuthRequired middleware", zap.String("Detected user_id", id))
 			return c.Next()
 		}
 
@@ -54,6 +55,7 @@ func (m *AuthMiddleware) AuthRequired() fiber.Handler {
 		c.Locals("user_id", claims.UserID)
 		c.Locals("user_email", claims.Email)
 		c.Locals("user_role", claims.Role)
+		m.logger.Debug("AuthRequired middleware", zap.Int("user_id", claims.UserID))
 
 		return c.Next()
 	}

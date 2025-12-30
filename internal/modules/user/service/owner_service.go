@@ -5,31 +5,27 @@ import (
 	"fmt"
 	"maps"
 
-	userDto "github.com/SoySergo/backend/internal/modules/user/api/dto"
+	userDomain "github.com/SoySergo/backend/internal/modules/user/domain"
 	user "github.com/SoySergo/backend/internal/modules/user/repository"
 
 	"go.uber.org/zap"
 )
-
-type OwnerService interface {
-	GetOrCreateOwners(ctx context.Context, owners []userDto.OwnerEstateCreate) (map[uint64]uint64, error)
-}
 
 type OService struct {
 	ownerRepo user.OwnerRepository
 	logger    *zap.Logger
 }
 
-func NewOwnerService(ownerRepo user.OwnerRepository, logger *zap.Logger) OwnerService {
+func NewOwnerService(ownerRepo user.OwnerRepository, logger *zap.Logger) userDomain.OwnerService {
 	return &OService{ownerRepo: ownerRepo, logger: logger}
 }
 
 // GetOrCreateOwners получает или создает владельцев, возвращает маппинг EstateID -> OwnerID
-func (s *OService) GetOrCreateOwners(ctx context.Context, owners []userDto.OwnerEstateCreate) (map[uint64]uint64, error) {
+func (s *OService) GetOrCreateOwners(ctx context.Context, owners []userDomain.OwnerEstateCreate) (map[uint64]int, error) {
 	s.logger.Debug("start GetOrCreateOwners",
 		zap.Int("ownersCount", len(owners)))
 	// Результирующая карта соответствия EstateID -> OwnerID
-	result := make(map[uint64]uint64)
+	result := make(map[uint64]int)
 
 	// Если нет владельцев, возвращаем пустую мапу
 	if len(owners) == 0 {
@@ -38,7 +34,7 @@ func (s *OService) GetOrCreateOwners(ctx context.Context, owners []userDto.Owner
 	}
 
 	// Извлекаем информацию о владельцах для поиска
-	ownerData := make([]userDto.Owner, len(owners))
+	ownerData := make([]userDomain.Owner, len(owners))
 	estateIdByOwnerKey := make(map[string][]uint64)
 
 	for i, owner := range owners {
@@ -61,7 +57,7 @@ func (s *OService) GetOrCreateOwners(ctx context.Context, owners []userDto.Owner
 		zap.Int("existingOwnersCount", len(existingOwners)))
 
 	// Определяем, какие владельцы уже существуют
-	ownersToCreate := make([]userDto.Owner, 0)
+	ownersToCreate := make([]userDomain.Owner, 0)
 
 	for _, owner := range ownerData {
 		key := getOwnerKey(owner)
@@ -76,7 +72,7 @@ func (s *OService) GetOrCreateOwners(ctx context.Context, owners []userDto.Owner
 	)
 
 	// Создаем новых владельцев
-	var newOwners map[string]uint64
+	var newOwners map[string]int
 	if len(ownersToCreate) > 0 {
 		newOwners, err = s.ownerRepo.CreateOwners(ctx, ownersToCreate)
 		if err != nil {
@@ -84,7 +80,7 @@ func (s *OService) GetOrCreateOwners(ctx context.Context, owners []userDto.Owner
 		}
 
 	} else {
-		newOwners = make(map[string]uint64)
+		newOwners = make(map[string]int)
 	}
 
 	// Объединяем результаты и формируем итоговую карту
@@ -95,7 +91,7 @@ func (s *OService) GetOrCreateOwners(ctx context.Context, owners []userDto.Owner
 	// for k, v := range newOwners {
 	// 	allOwners[k] = v
 	// }
-	allOwners := make(map[string]uint64)
+	allOwners := make(map[string]int)
 	maps.Copy(allOwners, existingOwners)
 	maps.Copy(allOwners, newOwners)
 
@@ -115,9 +111,17 @@ func (s *OService) GetOrCreateOwners(ctx context.Context, owners []userDto.Owner
 }
 
 // getOwnerKey генерирует уникальный ключ для владельца
-func getOwnerKey(owner userDto.Owner) string {
+func getOwnerKey(owner userDomain.Owner) string {
 	if owner.Phone != "" {
 		return fmt.Sprintf("%s:%s", owner.Name, owner.Phone)
 	}
 	return fmt.Sprintf("%s:", owner.Name) // Без телефона
+}
+
+func (s *OService) GetPhone(ctx context.Context, id int) (string, error) {
+	return s.ownerRepo.GetPhone(ctx, id)
+}
+
+func (s *OService) GetOwner(ctx context.Context, id int) (*userDomain.OwnerShortInfo, error) {
+	return s.ownerRepo.GetOwner(ctx, id)
 }

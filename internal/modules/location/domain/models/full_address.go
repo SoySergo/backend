@@ -1,6 +1,9 @@
-package models
+package locationModels
 
-import "github.com/SoySergo/backend/internal/translator"
+import (
+	"github.com/SoySergo/backend/internal/translator"
+	"github.com/paulmach/orb/geojson"
+)
 
 type AddressField struct {
 	ID   int    `json:"id"`
@@ -18,4 +21,39 @@ type FullAddressObject struct {
 	House          string                      `json:"house,omitempty"`
 	IsHouseVisible bool                        `json:"is_house_visible"`
 	Transport      any                         `json:"transport"`
+}
+
+type ShortLocation struct {
+	Province       translator.TranslationField `json:"province"`
+	City           translator.TranslationField `json:"city"`
+	District       *AddressField               `json:"district,omitempty"`
+	Neighborhood   *AddressField               `json:"neighborhood,omitempty"`
+	Street         string                      `json:"street,omitempty"`
+	House          string                      `json:"house,omitempty"`
+	IsHouseVisible bool                        `json:"is_house_visible"`
+	Transport      any                         `json:"transport"`
+	Coordinates    geojson.Geometry            `json:"coordinates"`
+}
+
+type ShortLocationFullTranslated struct {
+	OutputShortAdmins
+	Street         string           `json:"street,omitempty"`
+	House          string           `json:"house,omitempty"`
+	IsHouseVisible bool             `json:"is_house_visible"`
+	Transport      any              `json:"transport"`
+	Coordinates    geojson.Geometry `json:"coordinates"`
+}
+
+type InputShortAdmins struct {
+	ProvinceID   int  `json:"province_id"`
+	CityID       int  `json:"city_id"`
+	District     *int `json:"district_id,omitempty"`
+	Neighborhood *int `json:"neighborhood_id,omitempty"`
+}
+
+type OutputShortAdmins struct {
+	Province     []translator.TranslationField `json:"province"`
+	City         []translator.TranslationField `json:"city"`
+	District     *AddressField                 `json:"district,omitempty"`
+	Neighborhood *AddressField                 `json:"neighborhood,omitempty"`
 }

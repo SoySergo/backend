@@ -11,19 +11,16 @@ import (
 )
 
 type FilterHandler struct {
-	app               *fiber.App
 	filterService     filterDomainService.FiltersResidentEstateService
 	filterGeomService filterDomainService.FilterGeometryService
 	logger            *zap.Logger
 }
 
 func NewFilterHandler(
-	app *fiber.App,
 	filterService filterDomainService.FiltersResidentEstateService,
 	filterGeomService filterDomainService.FilterGeometryService,
 	logger *zap.Logger) *FilterHandler {
 	return &FilterHandler{
-		app:               app,
 		filterService:     filterService,
 		filterGeomService: filterGeomService,
 		logger:            logger,

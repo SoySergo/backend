@@ -15,14 +15,17 @@ import (
 )
 
 func RegisterUserModule(app *fiber.App,
+	api fiber.Router,
 	db *database.PostgresDB,
 	redis *redis.Client,
 	logger *zap.Logger,
 	authMiddleware *middlewares.AuthMiddleware,
 
-) (userService.OwnerService, *userDomain.UserService, *userHttpHandler.UserHandler) {
-	ownerRepo := userRepository.NewOwnerRepository(db, logger)
+) (userDomain.OwnerService, *userDomain.UserService, *userHttpHandler.UserHandler) {
+	ownerRepo := userRepository.NewOwnerRepository(db, redis, logger)
 	ownerService := userService.NewOwnerService(ownerRepo, logger)
+	ownerHandler := userHttpHandler.NewOwnerHttpHandler(app, ownerService)
+	ownerHandler.RegisterOwnerRoutes(authMiddleware, api)
 
 	userRepo := userRepository.NewUserRepository(db, logger)
 	userServ := userService.NewUserService(userRepo)

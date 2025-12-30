@@ -17,6 +17,7 @@ type Config struct {
 	Redis     RedisConfig
 	Translate DeeplConfig
 	Auth      AuthConfig
+	WSApi     WSApiConfig
 }
 
 // AppConfig содержит основные настройки приложения
@@ -52,6 +53,12 @@ type PostgresPoolConfig struct {
 	MaxIdleConns    int
 	ConnMaxLifetime time.Duration
 	ConnMaxIdleTime time.Duration
+}
+
+// WSApi содержит настройки для ws
+type WSApiConfig struct {
+	ApiKey   string
+	Endpoint string
 }
 
 // LoggerConfig содержит настройки логирования
@@ -127,6 +134,10 @@ func LoadConfig(path string) (*Config, error) {
 	cfg.Auth.JwtSecret = os.ExpandEnv(cfg.Auth.JwtSecret)
 	cfg.Auth.GoogleClientID = os.ExpandEnv(cfg.Auth.GoogleClientID)
 	cfg.Auth.FacebookAppID = os.ExpandEnv(cfg.Auth.FacebookAppID)
+
+	cfg.WSApi.ApiKey = os.ExpandEnv(cfg.WSApi.ApiKey)
+	cfg.WSApi.Endpoint = os.ExpandEnv(cfg.WSApi.Endpoint)
+	fmt.Printf("WSApiKey: %s,\nWSApiEndpoint: %s", cfg.WSApi.ApiKey, cfg.WSApi.Endpoint)
 
 	if deeplKey := os.Getenv("DEEPL_API_KEY"); deeplKey != "" {
 		cfg.Translate.Key = deeplKey

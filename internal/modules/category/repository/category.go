@@ -9,14 +9,15 @@ import (
 	"github.com/SoySergo/backend/internal/database"
 	"github.com/SoySergo/backend/internal/errors"
 	"github.com/SoySergo/backend/internal/metrics"
-	"github.com/SoySergo/backend/internal/translator"
+	categoryDomain "github.com/SoySergo/backend/internal/modules/category/domain"
 	"github.com/redis/go-redis/v9"
 
 	"go.uber.org/zap"
 )
 
 type Repository interface {
-	GetAllTranslations(ctx context.Context, categoryID int) (*[]translator.TranslationField, error)
+	GetAllTranslations(ctx context.Context, categoryID int) (map[string]string, error)
+	GetHouseTypeAllTranslations(ctx context.Context, houseID int) ([]categoryDomain.TranslateHouseType, error)
 }
 
 type pgRepo struct {
@@ -32,26 +33,25 @@ func NewCategoryRepository(
 	return &pgRepo{db: db, redis: redis, logger: logger}
 }
 
-func (r *pgRepo) GetAllTranslations(ctx context.Context, categoryID int) (*[]translator.TranslationField, error) {
+func (r *pgRepo) GetAllTranslations(ctx context.Context, categoryID int) (map[string]string, error) {
 	operation := "Category.Repository.GetAllTranslations"
-	var result []translator.TranslationField
+	translations := make(map[string]string)
 
 	cacheKey := fmt.Sprintf("translations:category:%d", categoryID)
 
-	// 2) Пытаемся достать из кэша.
+	// 1. Пытаемся достать из кеша
 	cachedJSON, err := r.redis.Get(ctx, cacheKey).Result()
 	if err == nil {
-		// 2a) Redis.Get вернул значение → кеш-хит
-		if err := json.Unmarshal([]byte(cachedJSON), &result); err == nil {
+		if err := json.Unmarshal([]byte(cachedJSON), &translations); err == nil {
 			r.logger.Debug("cache hit", zap.String("key", cacheKey))
-			return &result, nil
+			return translations, nil
 		}
-		// 2b) Если не смогли распарсить JSON — логируем и падаем в DB
 		r.logger.Warn("cache unmarshal failed, will reload from DB", zap.Error(err))
 	}
 
+	// 2. Запрос к БД
 	query := `
-        SELECT id, language, name
+        SELECT language, name
         FROM translate_categories
         WHERE category_id = $1`
 	rows, err := r.db.Pool.Query(ctx, query, categoryID)
@@ -65,28 +65,86 @@ func (r *pgRepo) GetAllTranslations(ctx context.Context, categoryID int) (*[]tra
 	defer rows.Close()
 
 	for rows.Next() {
-		var t translator.TranslationField
-
-		if err := rows.Scan(&t.ID, &t.Language, &t.Name); err != nil {
+		var lang, name string
+		if err := rows.Scan(&lang, &name); err != nil {
 			r.logger.Warn("row scan failed, skipping", zap.Error(err))
 			continue
 		}
-		result = append(result, t)
+		translations[lang] = name
 	}
 	if err := rows.Err(); err != nil {
 		r.logger.Error("row iteration error", zap.Error(err))
 		return nil, errors.NewDatabaseError(err, "row iteration failed")
 	}
 
-	marshaled, err := json.Marshal(result)
+	// 3. Сохраняем в кеш
+	marshaled, err := json.Marshal(translations)
 	if err != nil {
 		r.logger.Warn("failed to marshal translations for cache", zap.Error(err))
-		return &result, nil
+		return translations, nil
 	}
-	// TTL можно выставить по желанию, здесь — час
 	if err := r.redis.Set(ctx, cacheKey, marshaled, time.Hour*24*30).Err(); err != nil {
 		r.logger.Warn("failed to set translations cache", zap.String("key", cacheKey), zap.Error(err))
 	}
 
-	return &result, nil
+	return translations, nil
+}
+
+func (r *pgRepo) GetHouseTypeAllTranslations(ctx context.Context, houseID int) ([]categoryDomain.TranslateHouseType, error) {
+	operation := "Category.Repository.GetHouseAllTranslations"
+	var translations []categoryDomain.TranslateHouseType
+
+	cacheKey := fmt.Sprintf("translations:house:%d", houseID)
+
+	// 1. Пытаемся достать из кеша
+	cachedJSON, err := r.redis.Get(ctx, cacheKey).Result()
+	if err == nil {
+		if err := json.Unmarshal([]byte(cachedJSON), &translations); err == nil {
+			r.logger.Debug("cache hit", zap.String("key", cacheKey))
+			return translations, nil
+		}
+		r.logger.Warn("cache unmarshal failed, will reload from DB", zap.Error(err))
+	}
+
+	// 2. Запрос к БД
+	query := `
+        SELECT language, name, description
+        FROM translate_house_type
+        WHERE id = $1`
+	rows, err := r.db.Pool.Query(ctx, query, houseID)
+	if err != nil {
+		r.logger.Error("DB query failed",
+			zap.Error(err),
+			zap.String("operation", operation))
+		metrics.ObserveError("DATABASE", operation)
+		return nil, errors.NewDatabaseError(err, "failed to fetch translations")
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var translation categoryDomain.TranslateHouseType
+
+		if err := rows.Scan(&translation.Language, &translation.Name, &translation.Description); err != nil {
+			r.logger.Warn("row scan failed, skipping", zap.Error(err))
+			continue
+		}
+		translations = append(translations, translation)
+	}
+
+	if err := rows.Err(); err != nil {
+		r.logger.Error("row iteration error", zap.Error(err))
+		return nil, errors.NewDatabaseError(err, "row iteration failed")
+	}
+
+	// 3. Сохраняем в кеш
+	marshaled, err := json.Marshal(translations)
+	if err != nil {
+		r.logger.Warn("failed to marshal translations for cache", zap.Error(err))
+		return translations, nil
+	}
+	if err := r.redis.Set(ctx, cacheKey, marshaled, time.Hour*24*30).Err(); err != nil {
+		r.logger.Warn("failed to set translations cache", zap.String("key", cacheKey), zap.Error(err))
+	}
+
+	return translations, nil
 }

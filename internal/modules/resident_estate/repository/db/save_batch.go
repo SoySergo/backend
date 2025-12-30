@@ -8,13 +8,14 @@ import (
 
 	"github.com/SoySergo/backend/internal/errors"
 	"github.com/SoySergo/backend/internal/metrics"
-	"github.com/SoySergo/backend/internal/modules/resident_estate/domain"
+	residentEstateDomain "github.com/SoySergo/backend/internal/modules/resident_estate/domain"
+
 	"github.com/jackc/pgx/v5"
 
 	"go.uber.org/zap"
 )
 
-func (r *ResidentEstateRepo) SaveBatch(ctx context.Context, objects []domain.ResidentEstatePrepare) error {
+func (r *ResidentEstateRepo) SaveBatch(ctx context.Context, objects []residentEstateDomain.ResidentEstatePrepare) error {
 
 	const operation = "attributes.InsertTranslations"
 	start := time.Now()
@@ -46,6 +47,11 @@ func (r *ResidentEstateRepo) SaveBatch(ctx context.Context, objects []domain.Res
 
 	for _, obj := range objects {
 		// Сериализуем Title
+		// titleMap := make(map[string]string)
+		// for _, v := range obj.Title {
+		// 	titleMap[v.Language] = v.Name
+		// }
+
 		titleJson, err := json.Marshal(obj.Title)
 		if err != nil {
 			return errors.NewValidationError(err, "Error serialize title")
@@ -101,9 +107,9 @@ func (r *ResidentEstateRepo) SaveBatch(ctx context.Context, objects []domain.Res
 		// Media
 		for _, media := range obj.Media {
 			relatedBatch.Queue(`INSERT INTO media_resident_estate (
-            type, size, width, heigth, idx, url, web_url, resident_estate_id
+            type, size, width, height, idx, url, web_url, resident_estate_id
         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-				media.Type, media.Size, media.Width, media.Heigth, media.Idx,
+				media.Type, media.Size, media.Width, media.Height, media.Idx,
 				media.Url, media.WebUrl, obj.Id)
 		}
 
@@ -114,12 +120,22 @@ func (r *ResidentEstateRepo) SaveBatch(ctx context.Context, objects []domain.Res
 			obj.Id, "es", obj.Description)
 
 		// SEO
-		for _, field := range obj.Title {
+		// r.logger.Debug("Add seo to save batch", zap.String("DESCRIPTION", ))
+
+		for lang, title := range obj.SeoTitles {
+
 			relatedBatch.Queue(`INSERT INTO seo_estate (
             resident_estate_id, language, title, description
         ) VALUES ($1, $2, $3, $4)`,
-				obj.Id, field.Language, field.Name, obj.Description)
+				obj.Id, lang, title, obj.SeoDescriptions[lang])
 		}
+
+		// for _, field := range obj.SeoDescriptions {
+		// 	relatedBatch.Queue(`INSERT INTO seo_estate (
+		//     resident_estate_id, language, title, description
+		// ) VALUES ($1, $2, $3, $4)`,
+		// 		obj.Id, field.Language, field.Name, obj.Description)
+		// }
 	}
 
 	br2 := tx.SendBatch(ctx, relatedBatch)

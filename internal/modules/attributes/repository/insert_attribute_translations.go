@@ -6,7 +6,7 @@ import (
 
 	"github.com/SoySergo/backend/internal/errors"
 	"github.com/SoySergo/backend/internal/metrics"
-	domain "github.com/SoySergo/backend/internal/modules/attributes/domain"
+	attributesModels "github.com/SoySergo/backend/internal/modules/attributes/domain/models"
 	"github.com/jackc/pgx/v5"
 
 	"go.uber.org/zap"
@@ -14,7 +14,7 @@ import (
 
 func (r *pgRepo) InsertAttributeTranslationsBatch(
 	ctx context.Context,
-	items []domain.AttributeCreateTranslations) error {
+	items []attributesModels.AttributeCreateTranslations) error {
 
 	const operation = "attributes.InsertTranslations"
 	start := time.Now()

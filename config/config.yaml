@@ -24,6 +24,10 @@ postgres:
     connMaxLifetime: 5m
     connMaxIdleTime: 5m
 
+WSApi:
+  apikey: "hUdXyyLkuF930LctxEvjUD5CtdNxSBbZQV_u_TbwjkWUYxhNTCWFw5vuIlSIlwS9L5JvolCpNXU8Eogiz_ZenQ"
+  endpoint: "http://localhost:8000"
+
 logger:
   level: "debug"
   encoding: "console" # json
@@ -42,7 +46,7 @@ deepl:
   maxBatchSize: 50
 
 auth:
-  accessTokenTTL: "15m"       # 15 минут
+  accessTokenTTL: "720h"       # "15m" 15 минут
   refreshTokenTTL: "720h"     # 30 дней
   jwtSecret: "${JWT_SECRET}"
   googleClientID: "${GOOGLE_CLIENT_ID}"

@@ -12,6 +12,7 @@ type MarkerType string
 
 const (
 	MarkerTypeView    MarkerType = "view"
+	MarkerTypeNoView  MarkerType = "no_view"
 	MarkerTypeLike    MarkerType = "like"
 	MarkerTypeDislike MarkerType = "dislike"
 	MarkerTypeAll     MarkerType = "all"

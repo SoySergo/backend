@@ -1,4 +1,4 @@
-package service
+package residentEstateService
 
 import (
 	"fmt"
@@ -8,14 +8,19 @@ import (
 
 	"github.com/SoySergo/backend/config"
 	locationDomain "github.com/SoySergo/backend/internal/modules/location/domain"
-	"github.com/SoySergo/backend/internal/modules/resident_estate/domain"
+	residentEstateDomain "github.com/SoySergo/backend/internal/modules/resident_estate/domain"
 	estateUtils "github.com/SoySergo/backend/internal/modules/resident_estate/utils"
 	"github.com/SoySergo/backend/internal/utils"
 )
 
-func (s *ParseResidentEstate) generateSeoTitles(location locationDomain.ReversLocationRaw, cities map[utils.TranslateMapKey]string, categoryID int) []domain.SeoField {
-	var titles []domain.SeoField
+func (s *ResidentEstateServ) generateSeoTitles(
+	location locationDomain.ReversLocationRaw,
+	cities map[utils.TranslateMapKey]string,
+	categoryID int) map[string]string {
+	// var titles []residentEstateDomain.SeoField
 	r := rand.New(rand.NewSource(time.Now().UnixNano())) // локальный генератор
+
+	result := make(map[string]string)
 
 	for _, lang := range config.Languages {
 
@@ -37,23 +42,26 @@ func (s *ParseResidentEstate) generateSeoTitles(location locationDomain.ReversLo
 		selected := templates[r.Intn(len(templates))]
 		title := fmt.Sprintf(selected, city)
 
-		titles = append(titles, domain.SeoField{
-			Language: lang,
-			Name:     title,
-		})
+		// titles = append(titles, residentEstateDomain.SeoField{
+		// 	Language: lang,
+		// 	Name:     title,
+		// })
+
+		result[lang] = title
 	}
 
-	return titles
+	return result
 }
 
 // Переводы городов, атрибуты,
-func (s *ParseResidentEstate) generateSeoDescription(
+func (s *ResidentEstateServ) generateSeoDescription(
 	location locationDomain.ReversLocationRaw,
 	cities map[utils.TranslateMapKey]string,
 	tAttrs map[utils.TranslateMapKey]string,
-	estate domain.ResidentEstatePrepare) []domain.SeoField {
+	estate residentEstateDomain.ResidentEstatePrepare) map[string]string {
 
-	var descriptions []domain.SeoField
+	// var descriptions []residentEstateDomain.SeoField
+	result := make(map[string]string)
 
 	for _, lang := range config.Languages {
 		cityName := cities[utils.TranslateMapKey{ID: estate.CityID, Language: lang}]
@@ -89,12 +97,24 @@ func (s *ParseResidentEstate) generateSeoDescription(
 
 		// Шаблон и подстановка
 		tmpl := templates[r.Intn(len(templates))]
-		description := fmt.Sprintf(tmpl, cityName, area, rooms, floor, detailStr)
+		var desc string
+		switch estate.CategoryID {
+		case 1:
+			desc = fmt.Sprintf(tmpl, cityName, area, rooms, floor, detailStr)
+		case 2:
+			desc = fmt.Sprintf(tmpl, cityName, area, rooms, detailStr)
+		case 3:
+			desc = fmt.Sprintf(tmpl, cityName, floor, detailStr)
+		default:
+			desc = fmt.Sprintf(tmpl, cityName, area, rooms, floor, detailStr)
+		}
 
-		descriptions = append(descriptions, domain.SeoField{
-			Language: lang,
-			Name:     description,
-		})
+		result[lang] = desc
+
+		// descriptions = append(descriptions, residentEstateDomain.SeoField{
+		// 	Language: lang,
+		// 	Name:     description,
+		// })
 	}
-	return descriptions
+	return result
 }

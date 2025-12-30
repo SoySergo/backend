@@ -8,14 +8,14 @@ import (
 
 	"github.com/SoySergo/backend/internal/errors"
 	"github.com/SoySergo/backend/internal/metrics"
-	attributes "github.com/SoySergo/backend/internal/modules/attributes/domain"
+	attributesModels "github.com/SoySergo/backend/internal/modules/attributes/domain/models"
 
 	"go.uber.org/zap"
 )
 
 type IdsResp struct {
-	Found    []attributes.Attribute
-	NotFound []attributes.Attribute
+	Found    []attributesModels.Attribute
+	NotFound []attributesModels.Attribute
 }
 
 func (r *pgRepo) GetIdsByNames(ctx context.Context, names []string) (*IdsResp, error) {
@@ -42,9 +42,9 @@ func (r *pgRepo) GetIdsByNames(ctx context.Context, names []string) (*IdsResp, e
 			zap.String("operation", operation))
 	}
 
-	found := make([]attributes.Attribute, 0, len(names))
+	found := make([]attributesModels.Attribute, 0, len(names))
 	notFoundNames := make([]string, 0)
-	nameToID := make(map[string]attributes.Attribute)
+	nameToID := make(map[string]attributesModels.Attribute)
 
 	// Заполняем not found и found
 	for i, val := range cachedResults {
@@ -71,7 +71,7 @@ func (r *pgRepo) GetIdsByNames(ctx context.Context, names []string) (*IdsResp, e
 		}
 
 		// Создаем Attribute и добавляем в found
-		attr := attributes.Attribute{
+		attr := attributesModels.Attribute{
 			ID:   id,
 			Name: names[i],
 		}
@@ -104,7 +104,7 @@ func (r *pgRepo) GetIdsByNames(ctx context.Context, names []string) (*IdsResp, e
 				continue
 			}
 			// Создаем Attribute и добавляем в found
-			attr := attributes.Attribute{
+			attr := attributesModels.Attribute{
 				ID:   id,
 				Name: name,
 			}
@@ -130,11 +130,11 @@ func (r *pgRepo) GetIdsByNames(ctx context.Context, names []string) (*IdsResp, e
 		}
 
 		// Определяем кого не нашли ни в кэше, ни в БД
-		notFound := make([]attributes.Attribute, 0)
+		notFound := make([]attributesModels.Attribute, 0)
 		for _, name := range notFoundNames {
 			if _, ok := foundNamesSet[name]; !ok {
 				// Добавляем в notFound как пустой аттрибут
-				notFound = append(notFound, attributes.Attribute{
+				notFound = append(notFound, attributesModels.Attribute{
 					ID:   0, // маркер 0 для не найденных
 					Name: name,
 				})
@@ -151,6 +151,6 @@ func (r *pgRepo) GetIdsByNames(ctx context.Context, names []string) (*IdsResp, e
 	metrics.ObserveDBQuery(operation, time.Since(start), nil)
 	return &IdsResp{
 		Found:    found,
-		NotFound: []attributes.Attribute{}, // Если ничего не найдено в кэше и БД
+		NotFound: []attributesModels.Attribute{}, // Если ничего не найдено в кэше и БД
 	}, nil
 }

@@ -9,20 +9,20 @@ import (
 	"github.com/SoySergo/backend/config"
 	"github.com/SoySergo/backend/internal/errors"
 	"github.com/SoySergo/backend/internal/metrics"
-	domain "github.com/SoySergo/backend/internal/modules/attributes/domain"
+	attributesModels "github.com/SoySergo/backend/internal/modules/attributes/domain/models"
 	"github.com/SoySergo/backend/internal/translator"
 	"github.com/SoySergo/backend/internal/utils"
 	"go.uber.org/zap"
 )
 
 // TranslateBatchAttributes переводит атрибуты на все языки, сконфигурированные в переводчике
-func (r *pgRepo) TranslateBatchAttributes(ctx context.Context, attributes *[]domain.Attribute) (
-	[]domain.AttributeCreateTranslations,
+func (r *pgRepo) TranslateBatchAttributes(ctx context.Context, attributes *[]attributesModels.Attribute) (
+	[]attributesModels.AttributeCreateTranslations,
 	error,
 ) {
 	// Проверяем, что есть атрибуты для перевода
 	if attributes == nil || len(*attributes) == 0 {
-		return []domain.AttributeCreateTranslations{}, nil
+		return []attributesModels.AttributeCreateTranslations{}, nil
 	}
 
 	// Извлекаем только имена атрибутов для перевода
@@ -41,14 +41,14 @@ func (r *pgRepo) TranslateBatchAttributes(ctx context.Context, attributes *[]dom
 	r.logger.Debug("TranslateBatchAttributes", zap.Int("Finish translate length: ", len(*attributes)))
 
 	// Подготавливаем результат
-	result := make([]domain.AttributeCreateTranslations, len(*attributes))
+	result := make([]attributesModels.AttributeCreateTranslations, len(*attributes))
 
 	// Для каждого атрибута создаем структуру с переводами
 	for i, attr := range *attributes {
 		// Инициализируем структуру результата
-		attributeTranslations := domain.AttributeCreateTranslations{
+		attributeTranslations := attributesModels.AttributeCreateTranslations{
 			ParentID:     attr.ID,
-			Translations: []domain.AttributeTranslation{},
+			Translations: []attributesModels.AttributeTranslation{},
 		}
 
 		// Для каждого языка из результатов перевода
@@ -56,7 +56,7 @@ func (r *pgRepo) TranslateBatchAttributes(ctx context.Context, attributes *[]dom
 			// Проверяем, что у нас есть результат для текущего атрибута
 			if i < len(multiResult.Results) {
 				// Добавляем перевод для текущего языка
-				translation := domain.AttributeTranslation{
+				translation := attributesModels.AttributeTranslation{
 					Language: lang,
 					Name:     multiResult.Results[i].Text,
 				}

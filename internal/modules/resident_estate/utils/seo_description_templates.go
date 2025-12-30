@@ -45,7 +45,7 @@ var SeoDescriptionTemplates = map[int]map[string][]string{
 	},
 	2: { // Дом
 		"ru": {
-			"В аренду дом в %s площадью %d м². %d комнат(ы), участок, %s. Отличный выбор для семьи или тех, кто ценит пространство и комфорт.",
+			"В аренду дом в %s площадью %d м². %d комнат(ы). %s. Отличный выбор для семьи или тех, кто ценит пространство и комфорт.",
 			"Сдается дом в %s: %d м², %d комнат(ы), все удобства. Дополнительно: %s. Подходит для проживания на длительный срок.",
 			"Долгосрочная аренда дома в %s. Площадь: %d м², %d комнат(ы). В наличии: %s. Уютный вариант с возможностью проживания круглый год.",
 		},
@@ -93,37 +93,37 @@ var SeoDescriptionTemplates = map[int]map[string][]string{
 		},
 		"en-GB": {
 			"Room for rent in %s. Located on floor %d. Includes: %s. Great for students or single professionals.",
-			"Affordable room in %s for long-term rent. Features: %s. Floor: %d.",
+			"Affordable room in %s for long-term rent. Floor: %d. Features: %s.",
 			"A cozy room in %s, floor %d. With amenities: %s. Ideal for one person.",
 		},
 		"uk": {
 			"Кімната в оренду в %s. Поверх: %d. Є: %s. Добре підходить для студента.",
-			"Оренда кімнати в %s на тривалий термін. %s. Поверх: %d.",
-			"Недорога кімната в %s. Зручності: %s. Поверх %d.",
+			"Оренда кімнати в %s на тривалий термін. Поверх: %d. %s.",
+			"Недорога кімната в %s. Поверх %d. Зручності: %s.",
 		},
 		"es": {
 			"Habitación en alquiler en %s. Planta %d. Incluye: %s. Ideal para una persona.",
-			"Alquiler económico de habitación en %s. Características: %s.",
+			"Alquiler económico de habitación en %s. Planta %d. Características: %s.",
 			"Cuarto acogedor en %s, %d planta. Con: %s.",
 		},
 		"pt-PT": {
 			"Quarto para alugar em %s. Andar %d. Inclui: %s. Ótimo para estudantes.",
-			"Arrendamento de quarto em %s. Comodidades: %s. Andar %d.",
-			"Quarto económico em %s. Com %s. Piso %d.",
+			"Arrendamento de quarto em %s. Andar %d. Comodidades: %s.",
+			"Quarto económico em %s. Piso %d. Com %s. ",
 		},
 		"de": {
 			"Zimmer zur Miete in %s. Etage %d. Ausstattung: %s. Ideal für Einzelpersonen.",
 			"Günstiges Zimmer in %s, Etage %d. Merkmale: %s.",
-			"Zimmer in %s zur langfristigen Miete. Extras: %s.",
+			"Zimmer in %s zur langfristigen Miete. Etage %d. Extras: %s.",
 		},
 		"fr": {
 			"Chambre à louer à %s. Étage %d. Équipements : %s. Idéale pour une personne seule.",
-			"Chambre disponible à %s. %s. Située au %dᵉ étage.",
-			"Location longue durée à %s. Chambre avec : %s. Étage %d.",
+			"Chambre disponible à %s. Située au %dᵉ étage. %s.",
+			"Location longue durée à %s. Étage %d. Chambre avec : %s.",
 		},
 		"it": {
 			"Stanza in affitto a %s. Piano %d. Dotazioni: %s. Perfetta per una persona.",
-			"Affitto stanza a lungo termine a %s. Servizi: %s. Piano %d.",
+			"Affitto stanza a lungo termine a %s. Piano %d. Servizi: %s.",
 			"Camera accogliente in %s, %dº piano. Include: %s.",
 		},
 	},

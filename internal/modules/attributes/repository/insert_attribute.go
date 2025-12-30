@@ -8,18 +8,18 @@ import (
 
 	"github.com/SoySergo/backend/internal/errors"
 	"github.com/SoySergo/backend/internal/metrics"
-	domain "github.com/SoySergo/backend/internal/modules/attributes/domain"
+	attributesModels "github.com/SoySergo/backend/internal/modules/attributes/domain/models"
 	"github.com/jackc/pgx/v5"
 	"go.uber.org/zap"
 )
 
-func (r *pgRepo) InsertAttribute(ctx context.Context, name string) (*domain.Attribute, error) {
+func (r *pgRepo) InsertAttribute(ctx context.Context, name string) (*attributesModels.Attribute, error) {
 	const operation = "attributes.CreateAttribute"
 	start := time.Now()
 
 	query := `INSERT INTO attributes (name) VALUES ($1) RETURNING id, name`
 
-	attr := &domain.Attribute{}
+	attr := &attributesModels.Attribute{}
 
 	err := r.db.Pool.QueryRow(ctx, query, name).Scan(&attr.ID, &attr.Name)
 	if err != nil {
@@ -32,7 +32,7 @@ func (r *pgRepo) InsertAttribute(ctx context.Context, name string) (*domain.Attr
 	return attr, nil
 }
 
-func (r *pgRepo) InsertAttributes(ctx context.Context, items []domain.AttributeTypeName) ([]domain.Attribute, error) {
+func (r *pgRepo) InsertAttributes(ctx context.Context, items []attributesModels.AttributeTypeName) ([]attributesModels.Attribute, error) {
 	const operation = "attributes.InsertAttributes"
 	start := time.Now()
 
@@ -68,11 +68,11 @@ func (r *pgRepo) InsertAttributes(ctx context.Context, items []domain.AttributeT
 		return nil, errors.NewDatabaseError(err, "ошибка подготовки запроса")
 	}
 
-	var attributes []domain.Attribute
+	var attributes []attributesModels.Attribute
 
 	// Вставляем каждый атрибут по отдельности
 	for _, item := range items {
-		var attr domain.Attribute
+		var attr attributesModels.Attribute
 		err = tx.QueryRow(ctx, stmtName, item.Type, item.Name).Scan(&attr.ID, &attr.Type, &attr.Name)
 		if err != nil {
 			r.logger.Error("не удалось вставить атрибут",
@@ -117,7 +117,7 @@ func (r *pgRepo) InsertAttributes(ctx context.Context, items []domain.AttributeT
 }
 
 func (r *pgRepo) InsertConnectionWithEstate(ctx context.Context,
-	attributes []domain.AttributesConnectionWithEstate) error {
+	attributes []attributesModels.AttributesConnectionWithEstate) error {
 	const operation = "attributes.InsertConnectionWithEstate"
 	start := time.Now()
 

@@ -1,9 +1,10 @@
-package models
+package residentEstateModels
 
 import (
 	"encoding/json"
 	"time"
 
+	categoryDomain "github.com/SoySergo/backend/internal/modules/category/domain"
 	location "github.com/SoySergo/backend/internal/modules/location/domain/models"
 )
 
@@ -11,7 +12,7 @@ type ResidentEstateFull struct {
 	ID             int                        `json:"id"`
 	OwnerID        *int                       `json:"owner_id,omitempty"`
 	Category       *EstateCategory            `json:"category"`
-	HouseType      *HouseType                 `json:"house_type,omitempty"`
+	HouseType      *categoryDomain.HouseType  `json:"house_type,omitempty"`
 	Location       string                     `json:"location"`
 	Transport      json.RawMessage            `json:"transport,omitempty"`
 	Address        location.FullAddressObject `json:"address"`
